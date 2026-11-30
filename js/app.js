@@ -1417,9 +1417,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.58",
+    version: "1.9.59",
     commit: "HEAD",
-    releaseDate: "2026-11-22",
+    releaseDate: "2026-11-30",
     repo: "captainload/besm-4e-character-editor",
     repoUrl: "https://github.com/captainload/besm-4e-character-editor"
   };
@@ -9081,6 +9081,154 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
+
+    // Render Live Play Roller Log
+    renderPlayRollHistory();
+  }
+
+  // ========================================================================
+  // Live Play Roller Log & History
+  // ========================================================================
+  function renderPlayRollHistory() {
+    const lastRollDisplay = document.getElementById("play-last-roll-display");
+    const historyList = document.getElementById("play-roll-history-list");
+    const historyCount = document.getElementById("play-roll-history-count");
+    if (!lastRollDisplay || !historyList) return;
+
+    if (!currentCharacter) {
+      lastRollDisplay.innerHTML = '<span style="color: var(--text-muted); font-size: 12pt; font-style: italic;">No character loaded.</span>';
+      if (historyCount) historyCount.textContent = "0";
+      historyList.innerHTML = '<div class="play-roll-history-empty" style="font-size: 12pt; color: var(--text-muted); padding: 0.6rem; text-align: center;">No character loaded.</div>';
+      return;
+    }
+
+    const history = Array.isArray(currentCharacter.rollHistory) ? currentCharacter.rollHistory : [];
+    if (historyCount) {
+      historyCount.textContent = String(history.length);
+    }
+
+    // Render Last Roll banner (first row)
+    const lastRoll = currentCharacter.getLastRoll();
+    if (!lastRoll) {
+      lastRollDisplay.innerHTML = '<span style="color: var(--text-muted); font-size: 12pt; font-style: italic;">No rolls logged yet for this character.</span>';
+    } else {
+      const modStr = lastRoll.modifier !== 0 ? (lastRoll.modifier > 0 ? ` + ${lastRoll.modifier}` : ` - ${Math.abs(lastRoll.modifier)}`) : "";
+      const hasTarget = lastRoll.targetNumber !== null && lastRoll.targetNumber !== undefined;
+      
+      let evalBadge = "";
+      if (hasTarget) {
+        if (lastRoll.isCriticalSuccess) {
+          evalBadge = '<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; font-weight: 700;">★ TRIUMPH!</span>';
+        } else if (lastRoll.isCriticalFumble) {
+          evalBadge = '<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; font-weight: 700;">💀 FUMBLE!</span>';
+        } else if (lastRoll.success) {
+          evalBadge = `<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt;">✓ SUCCESS (+${lastRoll.margin})</span>`;
+        } else {
+          evalBadge = `<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt;">✗ FAILED (${lastRoll.margin})</span>`;
+        }
+      }
+
+      const dateTimeText = lastRoll.timestamp || ([lastRoll.date, lastRoll.time].filter(Boolean).join(", ") || "");
+
+      lastRollDisplay.innerHTML = `
+        <span style="font-weight: 600; color: var(--text-main); font-size: 12pt;">${escapeHtml(lastRoll.label || "Action Check")}</span>
+        <span class="tag-pill" style="font-size: 12pt; font-weight: 700; color: var(--accent-primary); border-color: var(--accent-primary);">Total: ${lastRoll.total}</span>
+        <span style="color: var(--text-muted); font-size: 12pt;">(${lastRoll.diceSum}${modStr})</span>
+        ${evalBadge}
+        ${dateTimeText ? `<span style="color: var(--text-muted); font-size: 12pt; margin-left: 4px;">🕒 ${escapeHtml(dateTimeText)}</span>` : ""}
+      `;
+    }
+
+    // Render scrollable 10-row history dropdown list (newest first)
+    historyList.innerHTML = "";
+    if (history.length === 0) {
+      historyList.innerHTML = '<div class="play-roll-history-empty" style="font-size: 12pt; color: var(--text-muted); padding: 0.6rem; text-align: center;">No rolls recorded for this character yet. Use Quick Rolls or the Dice Roller to make rolls.</div>';
+    } else {
+      const reversed = history.slice().reverse();
+      reversed.forEach(r => {
+        const modStr = r.modifier !== 0 ? (r.modifier > 0 ? ` + ${r.modifier}` : ` - ${Math.abs(r.modifier)}`) : "";
+        const hasTarget = r.targetNumber !== null && r.targetNumber !== undefined;
+
+        let evalBadge = "";
+        if (hasTarget) {
+          if (r.isCriticalSuccess) {
+            evalBadge = '<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; font-weight: 700;">★ TRIUMPH!</span>';
+          } else if (r.isCriticalFumble) {
+            evalBadge = '<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; font-weight: 700;">💀 FUMBLE!</span>';
+          } else if (r.success) {
+            evalBadge = `<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt;">✓ SUCCESS (+${r.margin})</span>`;
+          } else {
+            evalBadge = `<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt;">✗ FAILED (${r.margin})</span>`;
+          }
+        }
+
+        const dateStr = r.date || "";
+        const timeStr = r.time || "";
+
+        const row = document.createElement("div");
+        row.className = "play-roll-history-row";
+        row.style.cssText = "display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; padding: 0.45rem 0.6rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 12pt;";
+        row.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span style="font-weight: 600; color: var(--text-main); font-size: 12pt;">${escapeHtml(r.label || "Action Check")}</span>
+            <span class="tag-pill" style="font-size: 12pt; font-weight: 700; color: var(--accent-primary); border-color: var(--accent-primary);">Total: ${r.total}</span>
+            <span style="color: var(--text-muted); font-size: 12pt;">(${r.diceSum}${modStr})</span>
+            ${evalBadge}
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 12pt; color: var(--text-muted); white-space: nowrap;">
+            ${dateStr ? `<span>📅 ${escapeHtml(dateStr)}</span>` : ""}
+            ${timeStr ? `<span>🕒 ${escapeHtml(timeStr)}</span>` : ""}
+          </div>
+        `;
+        historyList.appendChild(row);
+      });
+    }
+  }
+
+  // Play Mode Roller Log Event Listeners
+  const btnTogglePlayHistory = document.getElementById("btn-toggle-play-history");
+  if (btnTogglePlayHistory) {
+    btnTogglePlayHistory.addEventListener("click", () => {
+      const dropdown = document.getElementById("play-roll-history-dropdown");
+      const caret = document.getElementById("play-history-caret");
+      if (!dropdown) return;
+      const isHidden = dropdown.style.display === "none" || dropdown.style.display === "";
+      if (isHidden) {
+        dropdown.style.display = "block";
+        btnTogglePlayHistory.setAttribute("aria-expanded", "true");
+        if (caret) caret.style.transform = "rotate(180deg)";
+      } else {
+        dropdown.style.display = "none";
+        btnTogglePlayHistory.setAttribute("aria-expanded", "false");
+        if (caret) caret.style.transform = "rotate(0deg)";
+      }
+    });
+  }
+
+  const btnClearPlayHistory = document.getElementById("btn-clear-play-history");
+  if (btnClearPlayHistory) {
+    btnClearPlayHistory.addEventListener("click", () => {
+      if (!currentCharacter) {
+        showToast("No character loaded.");
+        return;
+      }
+      const count = currentCharacter.rollHistory ? currentCharacter.rollHistory.length : 0;
+      if (count === 0) {
+        showToast("Roll history is already empty.");
+        return;
+      }
+      showAppConfirm(
+        `Clear all ${count} roll(s) from the roll history for ${currentCharacter.name || "this character"}?`,
+        () => {
+          currentCharacter.clearRollHistory();
+          saveCurrentCharacter(true);
+          renderPlayRollHistory();
+          showToast("Roll history cleared.");
+        },
+        null,
+        { title: "🗑️ Clear Roll History", confirmText: "Clear History", confirmClass: "btn-danger" }
+      );
+    });
   }
 
   // Health Quick Controls
@@ -9887,7 +10035,13 @@ document.addEventListener("DOMContentLoaded", () => {
       breakdown: rawBreakdown
     });
 
+    if (currentCharacter) {
+      currentCharacter.addRollHistory(result);
+      saveCurrentCharacter(true);
+    }
+
     renderRollResult(result);
+    renderPlayRollHistory();
 
     // Broadcast roll to Discord if enabled and webhook is configured
     const webhookUrl = getDiscordWebhookUrl();

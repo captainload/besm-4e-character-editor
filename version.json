@@ -1,5 +1,5 @@
 {
-  "version": "1.9.58",
-  "releaseDate": "2026-11-22",
-  "notes": "Replaced browser-native dialogs (alert, confirm, prompt) with accessible, styled HTML dialogs."
+  "version": "1.9.59",
+  "releaseDate": "2026-11-30",
+  "notes": "Added Live Tracker Roller Log with last roll display banner, 10-row scrollable roll history dropdown, date/time logging, and history clearing."
 }

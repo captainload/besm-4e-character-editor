@@ -4613,3 +4613,70 @@ input[type=number] {
   border-color: var(--accent-primary);
   color: var(--accent-primary);
 }
+
+/* ==========================================================================
+   Live In-Play Tracker - Roller Log & History Dropdown (v1.9.59)
+   ========================================================================== */
+.play-roller-log-card {
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.play-roller-log-card .card-header {
+  border-bottom: none;
+}
+
+.play-roll-history-dropdown {
+  border-top: 1px solid var(--border-subtle);
+  padding: 0.65rem 0.75rem;
+  background: rgba(0, 0, 0, 0.15);
+  border-bottom-left-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+}
+
+[data-theme="light"] .play-roll-history-dropdown {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.play-roll-history-list {
+  max-height: 420px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-right: 0.25rem;
+}
+
+.play-roll-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12pt;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.play-roll-history-row:hover {
+  border-color: var(--accent-primary);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="light"] .play-roll-history-row:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.play-roll-history-empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 1.25rem;
+  font-size: 12pt;
+  font-style: italic;
+}

@@ -106,6 +106,7 @@ class BESM4ECharacter {
     this.currentEnergy = typeof data.currentEnergy === "number" ? data.currentEnergy : derived.maxEnergy;
     this.conditions = Array.isArray(data.conditions) ? [...data.conditions] : [];
     this.sessionNotes = data.sessionNotes || "";
+    this.rollHistory = Array.isArray(data.rollHistory) ? JSON.parse(JSON.stringify(data.rollHistory)) : [];
 
     this.createdAt = data.createdAt || new Date().toISOString();
     this.updatedAt = new Date().toISOString();
@@ -2918,6 +2919,42 @@ class BESM4ECharacter {
   }
 
   /**
+   * Add a roll record to the character's roll history
+   * @param {Object} rollRecord
+   */
+  addRollHistory(rollRecord) {
+    if (!Array.isArray(this.rollHistory)) {
+      this.rollHistory = [];
+    }
+    if (rollRecord && typeof rollRecord === "object") {
+      this.rollHistory.unshift(JSON.parse(JSON.stringify(rollRecord)));
+      if (this.rollHistory.length > 50) {
+        this.rollHistory.pop();
+      }
+      this.updatedAt = new Date().toISOString();
+    }
+  }
+
+  /**
+   * Clear all roll history for this character
+   */
+  clearRollHistory() {
+    this.rollHistory = [];
+    this.updatedAt = new Date().toISOString();
+  }
+
+  /**
+   * Get the most recent roll from history
+   * @returns {Object|null}
+   */
+  getLastRoll() {
+    if (Array.isArray(this.rollHistory) && this.rollHistory.length > 0) {
+      return this.rollHistory[0];
+    }
+    return null;
+  }
+
+  /**
    * Create an isolated deep snapshot of character state for history rollback
    */
   createSnapshot() {
@@ -3161,6 +3198,7 @@ class BESM4ECharacter {
       currentEnergy: this.currentEnergy,
       conditions: [...this.conditions],
       sessionNotes: this.sessionNotes,
+      rollHistory: JSON.parse(JSON.stringify(this.rollHistory || [])),
       createdAt: this.createdAt,
       updatedAt: this.updatedAt
     };

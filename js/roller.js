@@ -164,9 +164,17 @@ class BESM4EDiceRoller {
       }
     }
 
+    const now = new Date();
+    const dateStr = now.toLocaleDateString();
+    const timeStr = now.toLocaleTimeString();
+    const timestampStr = `${dateStr}, ${timeStr}`;
+
     const result = {
       id: "roll_" + Date.now() + "_" + Math.random().toString(36).substr(2, 4),
-      timestamp: new Date().toLocaleTimeString(),
+      timestamp: timestampStr,
+      date: dateStr,
+      time: timeStr,
+      isoDate: now.toISOString(),
       label,
       mode,
       numDice,
