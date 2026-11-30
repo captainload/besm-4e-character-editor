@@ -1421,7 +1421,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.60",
+    version: "1.9.61",
     commit: "HEAD",
     releaseDate: "2026-11-30",
     repo: "captainload/besm-4e-character-editor",
@@ -9122,24 +9122,24 @@ document.addEventListener("DOMContentLoaded", () => {
       let evalBadge = "";
       if (hasTarget) {
         if (lastRoll.isCriticalSuccess) {
-          evalBadge = '<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; font-weight: 700;">★ TRIUMPH!</span>';
+          evalBadge = '<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; font-weight: 700; flex-shrink: 0; white-space: nowrap;">★ TRIUMPH!</span>';
         } else if (lastRoll.isCriticalFumble) {
-          evalBadge = '<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; font-weight: 700;">💀 FUMBLE!</span>';
+          evalBadge = '<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; font-weight: 700; flex-shrink: 0; white-space: nowrap;">💀 FUMBLE!</span>';
         } else if (lastRoll.success) {
-          evalBadge = `<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt;">✓ SUCCESS (+${lastRoll.margin})</span>`;
+          evalBadge = `<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; flex-shrink: 0; white-space: nowrap;">✓ SUCCESS (+${lastRoll.margin})</span>`;
         } else {
-          evalBadge = `<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt;">✗ FAILED (${lastRoll.margin})</span>`;
+          evalBadge = `<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; flex-shrink: 0; white-space: nowrap;">✗ FAILED (${lastRoll.margin})</span>`;
         }
       }
 
       const dateTimeText = lastRoll.timestamp || ([lastRoll.date, lastRoll.time].filter(Boolean).join(", ") || "");
 
       lastRollDisplay.innerHTML = `
-        <span style="font-weight: 600; color: var(--text-main); font-size: 12pt;">${escapeHtml(lastRoll.label || "Action Check")}</span>
-        <span class="tag-pill" style="font-size: 12pt; font-weight: 700; color: var(--accent-primary); border-color: var(--accent-primary);">Total: ${lastRoll.total}</span>
-        <span style="color: var(--text-muted); font-size: 12pt;">(${lastRoll.diceSum}${modStr})</span>
+        <span style="font-weight: 600; color: var(--text-main); font-size: 12pt; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1;" title="${escapeHtml(lastRoll.label || "Action Check")}">${escapeHtml(lastRoll.label || "Action Check")}</span>
+        <span class="tag-pill" style="font-size: 12pt; font-weight: 700; color: var(--accent-primary); border-color: var(--accent-primary); flex-shrink: 0; white-space: nowrap;">Total: ${lastRoll.total}</span>
+        <span style="color: var(--text-muted); font-size: 12pt; flex-shrink: 0; white-space: nowrap;">(${lastRoll.diceSum}${modStr})</span>
         ${evalBadge}
-        ${dateTimeText ? `<span style="color: var(--text-muted); font-size: 12pt; margin-left: 4px;">🕒 ${escapeHtml(dateTimeText)}</span>` : ""}
+        ${dateTimeText ? `<span style="color: var(--text-muted); font-size: 12pt; margin-left: 2px; flex-shrink: 0; white-space: nowrap;">🕒 ${escapeHtml(dateTimeText)}</span>` : ""}
       `;
     }
 

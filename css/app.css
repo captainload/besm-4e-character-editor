@@ -4629,6 +4629,41 @@ input[type=number] {
 
 .play-roller-log-card .card-header {
   border-bottom: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+.play-last-roll-container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+#play-last-roll-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.play-roller-log-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .play-roll-history-dropdown {
