@@ -80,11 +80,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Re-render views if entering sheet, play, or advancement
       if (targetPaneId === "sheet-pane") {
+        closePlayHistoryPopover();
         renderPrintSheet();
       } else if (targetPaneId === "play-pane") {
         renderPlayMode();
       } else if (targetPaneId === "advancement-pane") {
+        closePlayHistoryPopover();
         renderAdvancement();
+      } else {
+        closePlayHistoryPopover();
       }
     });
   });
@@ -1417,7 +1421,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.59",
+    version: "1.9.60",
     commit: "HEAD",
     releaseDate: "2026-11-30",
     repo: "captainload/besm-4e-character-editor",
@@ -9185,25 +9189,68 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Play Mode Roller Log Event Listeners
+  // Play Mode Roller Log Pop-over & Event Listeners
+  function openPlayHistoryPopover() {
+    const dropdown = document.getElementById("play-roll-history-dropdown");
+    const caret = document.getElementById("play-history-caret");
+    const btnToggle = document.getElementById("btn-toggle-play-history");
+    if (!dropdown) return;
+    dropdown.style.display = "block";
+    if (btnToggle) btnToggle.setAttribute("aria-expanded", "true");
+    if (caret) caret.style.transform = "rotate(180deg)";
+  }
+
+  function closePlayHistoryPopover() {
+    const dropdown = document.getElementById("play-roll-history-dropdown");
+    const caret = document.getElementById("play-history-caret");
+    const btnToggle = document.getElementById("btn-toggle-play-history");
+    if (!dropdown) return;
+    dropdown.style.display = "none";
+    if (btnToggle) btnToggle.setAttribute("aria-expanded", "false");
+    if (caret) caret.style.transform = "rotate(0deg)";
+  }
+
+  function togglePlayHistoryPopover() {
+    const dropdown = document.getElementById("play-roll-history-dropdown");
+    if (!dropdown) return;
+    const isHidden = dropdown.style.display === "none" || dropdown.style.display === "";
+    if (isHidden) {
+      openPlayHistoryPopover();
+    } else {
+      closePlayHistoryPopover();
+    }
+  }
+
   const btnTogglePlayHistory = document.getElementById("btn-toggle-play-history");
   if (btnTogglePlayHistory) {
-    btnTogglePlayHistory.addEventListener("click", () => {
-      const dropdown = document.getElementById("play-roll-history-dropdown");
-      const caret = document.getElementById("play-history-caret");
-      if (!dropdown) return;
-      const isHidden = dropdown.style.display === "none" || dropdown.style.display === "";
-      if (isHidden) {
-        dropdown.style.display = "block";
-        btnTogglePlayHistory.setAttribute("aria-expanded", "true");
-        if (caret) caret.style.transform = "rotate(180deg)";
-      } else {
-        dropdown.style.display = "none";
-        btnTogglePlayHistory.setAttribute("aria-expanded", "false");
-        if (caret) caret.style.transform = "rotate(0deg)";
-      }
+    btnTogglePlayHistory.addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePlayHistoryPopover();
     });
   }
+
+  const btnClosePlayHistory = document.getElementById("btn-close-play-history");
+  if (btnClosePlayHistory) {
+    btnClosePlayHistory.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closePlayHistoryPopover();
+    });
+  }
+
+  // Close popover when clicking outside of #play-roller-log-card
+  document.addEventListener("click", (e) => {
+    const card = document.getElementById("play-roller-log-card");
+    if (card && !card.contains(e.target)) {
+      closePlayHistoryPopover();
+    }
+  });
+
+  // Close popover on Escape key
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closePlayHistoryPopover();
+    }
+  });
 
   const btnClearPlayHistory = document.getElementById("btn-clear-play-history");
   if (btnClearPlayHistory) {

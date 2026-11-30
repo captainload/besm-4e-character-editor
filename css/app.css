@@ -4615,9 +4615,11 @@ input[type=number] {
 }
 
 /* ==========================================================================
-   Live In-Play Tracker - Roller Log & History Dropdown (v1.9.59)
+   Live In-Play Tracker - Roller Log & History Dropdown (v1.9.60 Pop-over)
    ========================================================================== */
 .play-roller-log-card {
+  position: relative;
+  z-index: 60;
   margin-bottom: 0.75rem;
   border: 1px solid var(--border-color);
   background: var(--bg-card);
@@ -4630,15 +4632,22 @@ input[type=number] {
 }
 
 .play-roll-history-dropdown {
-  border-top: 1px solid var(--border-subtle);
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  border: 1px solid var(--border-color);
   padding: 0.65rem 0.75rem;
-  background: rgba(0, 0, 0, 0.15);
-  border-bottom-left-radius: var(--radius-md);
-  border-bottom-right-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 [data-theme="light"] .play-roll-history-dropdown {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
 }
 
 .play-roll-history-list {

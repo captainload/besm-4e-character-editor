@@ -1,5 +1,5 @@
 {
-  "version": "1.9.59",
+  "version": "1.9.60",
   "releaseDate": "2026-11-30",
-  "notes": "Added Live Tracker Roller Log with last roll display banner, 10-row scrollable roll history dropdown, date/time logging, and history clearing."
+  "notes": "Converted Live Tracker roll history dropdown into an overlay pop-over with absolute positioning to prevent shifting content downwards, with click-outside and escape close support."
 }
