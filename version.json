@@ -1,5 +1,5 @@
 {
-  "version": "1.9.61",
-  "releaseDate": "2026-11-30",
-  "notes": "Unified Live Tracker roller log and controls into a single non-wrapping row so the date/time timestamp fits on the same line as the most recent roll."
+  "version": "1.9.62",
+  "releaseDate": "2026-12-02",
+  "notes": "Moved Live Tracker roll history and clear buttons to a row above Last Roll output to prevent truncation, and added a live-synced Roll History pop-out window with persistent size and position memory."
 }

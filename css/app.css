@@ -4615,13 +4615,13 @@ input[type=number] {
 }
 
 /* ==========================================================================
-   Live In-Play Tracker - Roller Log & History Dropdown (v1.9.60 Pop-over)
+   Live In-Play Tracker - Roller Log & History Dropdown (v1.9.62 Two-Row + Pop-out)
    ========================================================================== */
 .play-roller-log-card {
   position: relative;
   z-index: 60;
   margin-bottom: 0.75rem;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-color, var(--border-subtle));
   background: var(--bg-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
@@ -4629,38 +4629,42 @@ input[type=number] {
 
 .play-roller-log-card .card-header {
   border-bottom: none;
+  margin-bottom: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  padding: 0.45rem 0.75rem;
-  white-space: nowrap;
-  overflow-x: auto;
+  padding: 0.4rem 0.75rem;
 }
 
 .play-last-roll-container {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  padding: 0.45rem 0.75rem;
+  border-top: 1px solid var(--border-subtle);
   min-width: 0;
-  flex: 1;
+}
+
+.play-last-roll-row {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 #play-last-roll-display {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.45rem;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  width: 100%;
   min-width: 0;
 }
 
 .play-roller-log-controls {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 0.4rem;
   flex-shrink: 0;
   white-space: nowrap;

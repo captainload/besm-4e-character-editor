@@ -48,6 +48,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     BESM4EStorage.setTheme(theme);
+    if (typeof syncPlayHistoryPopout === "function") {
+      syncPlayHistoryPopout();
+    }
   }
 
   const initialTheme = BESM4EStorage.getTheme();
@@ -1421,9 +1424,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.61",
+    version: "1.9.62",
     commit: "HEAD",
-    releaseDate: "2026-11-30",
+    releaseDate: "2026-12-02",
     repo: "captainload/besm-4e-character-editor",
     repoUrl: "https://github.com/captainload/besm-4e-character-editor"
   };
@@ -9135,7 +9138,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const dateTimeText = lastRoll.timestamp || ([lastRoll.date, lastRoll.time].filter(Boolean).join(", ") || "");
 
       lastRollDisplay.innerHTML = `
-        <span style="font-weight: 600; color: var(--text-main); font-size: 12pt; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1;" title="${escapeHtml(lastRoll.label || "Action Check")}">${escapeHtml(lastRoll.label || "Action Check")}</span>
+        <span style="font-weight: 600; color: var(--text-main); font-size: 12pt;">${escapeHtml(lastRoll.label || "Action Check")}</span>
         <span class="tag-pill" style="font-size: 12pt; font-weight: 700; color: var(--accent-primary); border-color: var(--accent-primary); flex-shrink: 0; white-space: nowrap;">Total: ${lastRoll.total}</span>
         <span style="color: var(--text-muted); font-size: 12pt; flex-shrink: 0; white-space: nowrap;">(${lastRoll.diceSum}${modStr})</span>
         ${evalBadge}
@@ -9144,35 +9147,39 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Render scrollable 10-row history dropdown list (newest first)
-    historyList.innerHTML = "";
-    if (history.length === 0) {
-      historyList.innerHTML = '<div class="play-roll-history-empty" style="font-size: 12pt; color: var(--text-muted); padding: 0.6rem; text-align: center;">No rolls recorded for this character yet. Use Quick Rolls or the Dice Roller to make rolls.</div>';
-    } else {
-      const reversed = history.slice().reverse();
-      reversed.forEach(r => {
-        const modStr = r.modifier !== 0 ? (r.modifier > 0 ? ` + ${r.modifier}` : ` - ${Math.abs(r.modifier)}`) : "";
-        const hasTarget = r.targetNumber !== null && r.targetNumber !== undefined;
+    historyList.innerHTML = buildPlayRollHistoryRowsHtml(history);
 
-        let evalBadge = "";
-        if (hasTarget) {
-          if (r.isCriticalSuccess) {
-            evalBadge = '<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; font-weight: 700;">★ TRIUMPH!</span>';
-          } else if (r.isCriticalFumble) {
-            evalBadge = '<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; font-weight: 700;">💀 FUMBLE!</span>';
-          } else if (r.success) {
-            evalBadge = `<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt;">✓ SUCCESS (+${r.margin})</span>`;
-          } else {
-            evalBadge = `<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt;">✗ FAILED (${r.margin})</span>`;
-          }
+    // Keep pop-out window synchronized if open
+    syncPlayHistoryPopout();
+  }
+
+  function buildPlayRollHistoryRowsHtml(history) {
+    if (!Array.isArray(history) || history.length === 0) {
+      return '<div class="play-roll-history-empty" style="font-size: 12pt; color: var(--text-muted); padding: 0.6rem; text-align: center; font-style: italic;">No rolls recorded for this character yet. Use Quick Rolls or the Dice Roller to make rolls.</div>';
+    }
+    const reversed = history.slice().reverse();
+    return reversed.map(r => {
+      const modStr = r.modifier !== 0 ? (r.modifier > 0 ? ` + ${r.modifier}` : ` - ${Math.abs(r.modifier)}`) : "";
+      const hasTarget = r.targetNumber !== null && r.targetNumber !== undefined;
+
+      let evalBadge = "";
+      if (hasTarget) {
+        if (r.isCriticalSuccess) {
+          evalBadge = '<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt; font-weight: 700;">★ TRIUMPH!</span>';
+        } else if (r.isCriticalFumble) {
+          evalBadge = '<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt; font-weight: 700;">💀 FUMBLE!</span>';
+        } else if (r.success) {
+          evalBadge = `<span class="tag-pill" style="color: var(--color-success); border-color: var(--color-success); font-size: 12pt;">✓ SUCCESS (+${r.margin})</span>`;
+        } else {
+          evalBadge = `<span class="tag-pill" style="color: var(--color-danger); border-color: var(--color-danger); font-size: 12pt;">✗ FAILED (${r.margin})</span>`;
         }
+      }
 
-        const dateStr = r.date || "";
-        const timeStr = r.time || "";
+      const dateStr = r.date || "";
+      const timeStr = r.time || "";
 
-        const row = document.createElement("div");
-        row.className = "play-roll-history-row";
-        row.style.cssText = "display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; padding: 0.45rem 0.6rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 12pt;";
-        row.innerHTML = `
+      return `
+        <div class="play-roll-history-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; padding: 0.45rem 0.6rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 12pt;">
           <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
             <span style="font-weight: 600; color: var(--text-main); font-size: 12pt;">${escapeHtml(r.label || "Action Check")}</span>
             <span class="tag-pill" style="font-size: 12pt; font-weight: 700; color: var(--accent-primary); border-color: var(--accent-primary);">Total: ${r.total}</span>
@@ -9183,11 +9190,320 @@ document.addEventListener("DOMContentLoaded", () => {
             ${dateStr ? `<span>📅 ${escapeHtml(dateStr)}</span>` : ""}
             ${timeStr ? `<span>🕒 ${escapeHtml(timeStr)}</span>` : ""}
           </div>
-        `;
-        historyList.appendChild(row);
-      });
+        </div>
+      `;
+    }).join("");
+  }
+
+  // ========================================================================
+  // Live Play Roll History Pop-out Window (with Size & Position Memory)
+  // ========================================================================
+  var PLAY_HISTORY_POPOUT_BOUNDS_KEY = "besm4e_roll_history_popout_bounds";
+  var playHistoryPopoutWindow = null;
+  var playHistoryPopoutTracker = null;
+  var lastSavedPopoutBoundsStr = "";
+
+  function loadPlayHistoryPopoutBounds() {
+    const defaultWidth = 640;
+    const defaultHeight = 520;
+    const defaultLeft = Math.max(40, Math.round((window.screenX || 100) + 60));
+    const defaultTop = Math.max(40, Math.round((window.screenY || 80) + 60));
+    const defaults = { left: defaultLeft, top: defaultTop, width: defaultWidth, height: defaultHeight };
+
+    try {
+      const raw = localStorage.getItem(PLAY_HISTORY_POPOUT_BOUNDS_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      const width = Number.isFinite(parsed.width) ? Math.max(360, Math.round(parsed.width)) : defaultWidth;
+      const height = Number.isFinite(parsed.height) ? Math.max(260, Math.round(parsed.height)) : defaultHeight;
+      const left = Number.isFinite(parsed.left) ? Math.round(parsed.left) : defaultLeft;
+      const top = Number.isFinite(parsed.top) ? Math.round(parsed.top) : defaultTop;
+      return { left, top, width, height };
+    } catch (e) {
+      return defaults;
     }
   }
+
+  function savePlayHistoryPopoutBounds(win) {
+    if (!win || win.closed) return;
+    try {
+      const left = Number.isFinite(win.screenX) ? Math.round(win.screenX) : (Number.isFinite(win.screenLeft) ? Math.round(win.screenLeft) : 100);
+      const top = Number.isFinite(win.screenY) ? Math.round(win.screenY) : (Number.isFinite(win.screenTop) ? Math.round(win.screenTop) : 100);
+      const width = Number.isFinite(win.innerWidth) && win.innerWidth >= 240 ? Math.round(win.innerWidth) : 640;
+      const height = Number.isFinite(win.innerHeight) && win.innerHeight >= 180 ? Math.round(win.innerHeight) : 520;
+      const boundsStr = JSON.stringify({ left, top, width, height });
+      if (boundsStr !== lastSavedPopoutBoundsStr) {
+        localStorage.setItem(PLAY_HISTORY_POPOUT_BOUNDS_KEY, boundsStr);
+        lastSavedPopoutBoundsStr = boundsStr;
+      }
+    } catch (e) {
+      // Ignore cross-origin or closed window access errors
+    }
+  }
+
+  function syncPlayHistoryPopout() {
+    if (!playHistoryPopoutWindow || playHistoryPopoutWindow.closed) return;
+    try {
+      const doc = playHistoryPopoutWindow.document;
+      const activeTheme = document.documentElement.getAttribute("data-theme") || "dark";
+      doc.documentElement.setAttribute("data-theme", activeTheme);
+
+      const charName = currentCharacter ? (currentCharacter.name || "Unnamed Character") : "No Character Loaded";
+      const history = (currentCharacter && Array.isArray(currentCharacter.rollHistory)) ? currentCharacter.rollHistory : [];
+
+      const titleEl = doc.getElementById("popout-char-name");
+      if (titleEl) titleEl.textContent = charName;
+
+      const countEl = doc.getElementById("popout-roll-count");
+      if (countEl) countEl.textContent = String(history.length);
+
+      const listEl = doc.getElementById("popout-roll-history-list");
+      if (listEl) {
+        listEl.innerHTML = buildPlayRollHistoryRowsHtml(history);
+      }
+
+      doc.title = `Roll History — ${charName} | BESM 4E`;
+    } catch (e) {
+      // Ignore if popout is closing
+    }
+  }
+
+  function openPlayHistoryPopout() {
+    closePlayHistoryPopover();
+
+    if (playHistoryPopoutWindow && !playHistoryPopoutWindow.closed) {
+      syncPlayHistoryPopout();
+      playHistoryPopoutWindow.focus();
+      return;
+    }
+
+    const bounds = loadPlayHistoryPopoutBounds();
+    const features = `width=${bounds.width},height=${bounds.height},left=${bounds.left},top=${bounds.top},resizable=yes,scrollbars=yes`;
+    const popout = window.open("", "besm4e_roll_history_popout", features);
+    if (!popout) {
+      showToast("Pop-up blocked by browser. Please allow pop-ups to use Pop Out.");
+      return;
+    }
+
+    playHistoryPopoutWindow = popout;
+    const activeTheme = document.documentElement.getAttribute("data-theme") || "dark";
+    const charName = currentCharacter ? (currentCharacter.name || "Unnamed Character") : "No Character Loaded";
+
+    popout.document.open();
+    popout.document.write(`<!DOCTYPE html>
+<html lang="en" data-theme="${escapeHtml(activeTheme)}">
+<head>
+  <meta charset="UTF-8">
+  <title>Roll History — ${escapeHtml(charName)} | BESM 4E</title>
+  <style>
+    :root {
+      --bg-main: #0b0f19;
+      --bg-surface: #111827;
+      --bg-card: #1f2937;
+      --border-subtle: #374151;
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+      --accent-primary: #06b6d4;
+      --color-danger: #ef4444;
+      --color-success: #10b981;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    [data-theme="light"] {
+      --bg-main: #f3f4f6;
+      --bg-surface: #ffffff;
+      --bg-card: #f9fafb;
+      --border-subtle: #e5e7eb;
+      --text-main: #111827;
+      --text-muted: #4b5563;
+      --accent-primary: #0284c7;
+      --color-danger: #b91c1c;
+      --color-success: #047857;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-family);
+      font-size: 12pt;
+    }
+    .popout-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .popout-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.65rem 0.85rem;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+    .popout-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 700;
+      font-size: 12pt;
+      color: var(--accent-primary);
+    }
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 12pt;
+      line-height: 1.3;
+    }
+    .btn {
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      padding: 0.3rem 0.65rem;
+      font-size: 12pt;
+      font-family: inherit;
+      font-weight: 600;
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+    }
+    .btn-danger:hover {
+      background: var(--color-danger);
+      color: #ffffff;
+    }
+    .popout-confirm-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.55rem 0.85rem;
+      background: rgba(239, 68, 68, 0.12);
+      border-bottom: 1px solid var(--color-danger);
+      font-size: 12pt;
+    }
+    .popout-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .play-roll-history-row:hover {
+      border-color: var(--accent-primary) !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="popout-shell">
+    <div class="popout-header">
+      <div class="popout-title">
+        <span>📜 Roll History</span>
+        <span style="color: var(--text-muted); font-weight: 500;">—</span>
+        <span id="popout-char-name" style="color: var(--text-main);">${escapeHtml(charName)}</span>
+        <span class="tag-pill" id="popout-roll-count">0</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.45rem;">
+        <button type="button" class="btn btn-danger" id="btn-popout-clear">🗑️ Clear</button>
+      </div>
+    </div>
+    <div class="popout-confirm-bar" id="popout-confirm-bar">
+      <span id="popout-confirm-msg">Clear all roll history for this character?</span>
+      <div style="display: flex; gap: 0.4rem;">
+        <button type="button" class="btn" id="btn-popout-confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-popout-confirm-yes">Clear History</button>
+      </div>
+    </div>
+    <div class="popout-body" id="popout-roll-history-list"></div>
+  </div>
+</body>
+</html>`);
+    popout.document.close();
+
+    // Wire clear controls inside the pop-out window
+    const btnPopoutClear = popout.document.getElementById("btn-popout-clear");
+    const confirmBar = popout.document.getElementById("popout-confirm-bar");
+    const confirmMsg = popout.document.getElementById("popout-confirm-msg");
+    const btnCancel = popout.document.getElementById("btn-popout-confirm-cancel");
+    const btnYes = popout.document.getElementById("btn-popout-confirm-yes");
+
+    if (btnPopoutClear && confirmBar) {
+      btnPopoutClear.addEventListener("click", () => {
+        if (!currentCharacter || !currentCharacter.rollHistory || currentCharacter.rollHistory.length === 0) {
+          return;
+        }
+        if (confirmMsg) {
+          confirmMsg.textContent = `Clear all ${currentCharacter.rollHistory.length} roll(s) for ${currentCharacter.name || "this character"}?`;
+        }
+        confirmBar.style.display = "flex";
+      });
+    }
+    if (btnCancel && confirmBar) {
+      btnCancel.addEventListener("click", () => {
+        confirmBar.style.display = "none";
+      });
+    }
+    if (btnYes && confirmBar) {
+      btnYes.addEventListener("click", () => {
+        if (currentCharacter) {
+          currentCharacter.clearRollHistory();
+          saveCurrentCharacter(true);
+          renderPlayRollHistory();
+          showToast("Roll history cleared.");
+        }
+        confirmBar.style.display = "none";
+      });
+    }
+
+    syncPlayHistoryPopout();
+
+    // Persist size and position on resize, move (polled), and close
+    lastSavedPopoutBoundsStr = "";
+    popout.addEventListener("resize", () => savePlayHistoryPopoutBounds(popout));
+    popout.addEventListener("beforeunload", () => {
+      savePlayHistoryPopoutBounds(popout);
+      if (playHistoryPopoutTracker) {
+        clearInterval(playHistoryPopoutTracker);
+        playHistoryPopoutTracker = null;
+      }
+      playHistoryPopoutWindow = null;
+    });
+
+    if (playHistoryPopoutTracker) {
+      clearInterval(playHistoryPopoutTracker);
+    }
+    playHistoryPopoutTracker = setInterval(() => {
+      if (!playHistoryPopoutWindow || playHistoryPopoutWindow.closed) {
+        clearInterval(playHistoryPopoutTracker);
+        playHistoryPopoutTracker = null;
+        playHistoryPopoutWindow = null;
+        return;
+      }
+      savePlayHistoryPopoutBounds(playHistoryPopoutWindow);
+    }, 500);
+  }
+
+  window.addEventListener("beforeunload", () => {
+    if (playHistoryPopoutWindow && !playHistoryPopoutWindow.closed) {
+      savePlayHistoryPopoutBounds(playHistoryPopoutWindow);
+      playHistoryPopoutWindow.close();
+    }
+  });
 
   // Play Mode Roller Log Pop-over & Event Listeners
   function openPlayHistoryPopover() {
@@ -9226,6 +9542,14 @@ document.addEventListener("DOMContentLoaded", () => {
     btnTogglePlayHistory.addEventListener("click", (e) => {
       e.stopPropagation();
       togglePlayHistoryPopover();
+    });
+  }
+
+  const btnPopoutPlayHistory = document.getElementById("btn-popout-play-history");
+  if (btnPopoutPlayHistory) {
+    btnPopoutPlayHistory.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPlayHistoryPopout();
     });
   }
 
