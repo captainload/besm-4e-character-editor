@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BESM 4E: Character Architect</title>
-  <link rel="stylesheet" href="css/app.css?v=1.9.62">
+  <link rel="stylesheet" href="css/app.css?v=1.9.63">
   <!-- Favicon / Brand SVG icon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23111827'/><path d='M25 75 L50 25 L75 75 Z' fill='none' stroke='%2306b6d4' stroke-width='10'/><circle cx='50' cy='60' r='10' fill='%23ef4444'/></svg>">
 </head>
@@ -2145,7 +2145,7 @@
         <div style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 0.5rem;">
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Current Version:</span>
-            <span id="about-version-display" style="font-weight: 700; color: var(--text-main);">v1.9.62</span>
+            <span id="about-version-display" style="font-weight: 700; color: var(--text-main);">v1.9.63</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Release Date:</span>
@@ -2239,6 +2239,42 @@
     </div>
   </div>
 
+  <!-- ========================================================================
+       MODAL: Export Character as PDF (Supplants Native Browser Save Dialog)
+       ======================================================================== -->
+  <div class="modal-backdrop" id="modal-export-pdf">
+    <div class="modal-box" style="max-width: 580px; font-size: 12pt;">
+      <div class="modal-header">
+        <span class="modal-title" style="font-size: 13pt; font-weight: 700;">📄 Export Character as PDF</span>
+        <button type="button" class="btn btn-secondary btn-sm modal-close-btn" id="btn-close-export-pdf" title="Close">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="export-pdf-filename" style="font-weight: 700; font-size: 12pt;">PDF Filename:</label>
+          <input type="text" class="form-control" id="export-pdf-filename" placeholder="character_name.pdf" autocomplete="off" style="font-size: 12pt;">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="export-pdf-folder-path" style="font-weight: 700; font-size: 12pt;">Save Folder:</label>
+          <div style="display: flex; gap: 0.45rem; align-items: center;">
+            <input type="text" class="form-control" id="export-pdf-folder-path" placeholder="Default export folder" autocomplete="off" style="flex: 1; font-size: 12pt;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pdf-browse-folder" title="Choose destination folder" style="font-size: 12pt; white-space: nowrap;">📂 Choose Folder</button>
+          </div>
+          <div id="export-pdf-destination-hint" style="font-size: 12pt; color: var(--text-muted); margin-top: 0.4rem; line-height: 1.4;">
+            Saves directly to disk without opening the native browser save dialog.
+          </div>
+        </div>
+
+        <div id="export-pdf-status" style="display: none; font-size: 12pt; font-weight: 600; color: var(--accent-primary); padding: 0.55rem 0.75rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem; border-top: 1px solid var(--border-subtle); padding-top: 0.85rem;">
+          <button type="button" class="btn btn-secondary modal-close-btn" id="btn-cancel-export-pdf" style="font-size: 12pt;">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-confirm-export-pdf" style="font-size: 12pt; font-weight: 700;">📄 Export PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Anchored Trait Rules Description Popover -->
   <div id="trait-anchored-popover" class="trait-anchored-popover" style="display: none;" role="dialog" aria-modal="false" aria-labelledby="popover-trait-title">
     <div class="popover-header">
@@ -2258,12 +2294,12 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/trait_descriptions.js?v=1.9.62"></script>
-  <script src="js/rules.js?v=1.9.62"></script>
-  <script src="js/character.js?v=1.9.62"></script>
-  <script src="js/storage.js?v=1.9.62"></script>
-  <script src="js/roller.js?v=1.9.62"></script>
+  <script src="js/trait_descriptions.js?v=1.9.63"></script>
+  <script src="js/rules.js?v=1.9.63"></script>
+  <script src="js/character.js?v=1.9.63"></script>
+  <script src="js/storage.js?v=1.9.63"></script>
+  <script src="js/roller.js?v=1.9.63"></script>
   <script src="js/html2pdf.bundle.min.js"></script>
-  <script src="js/app.js?v=1.9.62"></script>
+  <script src="js/app.js?v=1.9.63"></script>
 </body>
 </html>

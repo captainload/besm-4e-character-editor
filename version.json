@@ -1,5 +1,5 @@
 {
-  "version": "1.9.62",
-  "releaseDate": "2026-12-02",
-  "notes": "Moved Live Tracker roll history and clear buttons to a row above Last Roll output to prevent truncation, and added a live-synced Roll History pop-out window with persistent size and position memory."
+  "version": "1.9.63",
+  "releaseDate": "2026-12-05",
+  "notes": "Added themed Export Character as PDF dialog that completely supplants the native browser save dialog via direct local server / folder handle PDF writing and clean overlay ordering."
 }

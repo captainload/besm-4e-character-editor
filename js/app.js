@@ -1424,9 +1424,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.62",
+    version: "1.9.63",
     commit: "HEAD",
-    releaseDate: "2026-12-02",
+    releaseDate: "2026-12-05",
     repo: "captainload/besm-4e-character-editor",
     repoUrl: "https://github.com/captainload/besm-4e-character-editor"
   };
@@ -1946,8 +1946,158 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ========================================================================
-  // PDF Export Engine (html2pdf & Native Print-to-PDF Fallback)
+  // PDF Export Engine (App Export Dialog Supplanting Native Browser Save)
   // ========================================================================
+  const PDF_EXPORT_FOLDER_KEY = "besm4e_pdf_export_folder";
+  let cachedLocalServerExportInfo = null;
+
+  async function detectLocalServerExportInfo() {
+    if (cachedLocalServerExportInfo !== null) return cachedLocalServerExportInfo;
+    try {
+      const resp = await fetch("/api/export-info", { method: "GET", cache: "no-store" });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.ok) {
+          cachedLocalServerExportInfo = data;
+          return data;
+        }
+      }
+    } catch (e) {
+      // Running on static host / file:// without local Node server
+    }
+    cachedLocalServerExportInfo = false;
+    return false;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const commaIdx = result.indexOf(",");
+        resolve(commaIdx !== -1 ? result.slice(commaIdx + 1) : result);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function savePdfBlobDirectly(pdfBlob, filename, folderPath) {
+    // 1. Direct write via local Node server (completely supplants native browser Save As dialog)
+    const serverInfo = await detectLocalServerExportInfo();
+    if (serverInfo && serverInfo.ok) {
+      try {
+        const pdfBase64 = await blobToBase64(pdfBlob);
+        const resp = await fetch("/api/export-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename, folderPath, pdfBase64 })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.ok) {
+            if (folderPath) {
+              try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, folderPath); } catch (e) {}
+            }
+            return { ok: true, method: "server", filename: data.filename || filename, savedPath: data.savedPath };
+          }
+        }
+      } catch (err) {
+        console.warn("Local server PDF save failed, trying directory handle:", err);
+      }
+    }
+
+    // 2. Direct write via File System Access API Default Folder Handle (no native save dialog)
+    try {
+      const dirHandle = await BESM4EStorage.getDefaultFolderHandle();
+      if (dirHandle && typeof dirHandle.getFileHandle === "function") {
+        let perm = "granted";
+        if (typeof dirHandle.queryPermission === "function") {
+          perm = await dirHandle.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted" && typeof dirHandle.requestPermission === "function") {
+            perm = await dirHandle.requestPermission({ mode: "readwrite" });
+          }
+        }
+        if (perm === "granted") {
+          const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(pdfBlob);
+          await writable.close();
+          return { ok: true, method: "directoryHandle", filename, savedPath: `${dirHandle.name}/${filename}` };
+        }
+      }
+    } catch (err) {
+      console.warn("Directory handle PDF save failed, using fallback download:", err);
+    }
+
+    // 3. Clean Blob download fallback (only after all app dialogs/overlays are dismissed)
+    const url = URL.createObjectURL(pdfBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, method: "download", filename };
+  }
+
+  async function openExportPdfModal() {
+    if (!currentCharacter) return;
+    readFormValues();
+    closeModal("modal-print-preview");
+
+    const fnameInput = document.getElementById("export-pdf-filename");
+    const folderInput = document.getElementById("export-pdf-folder-path");
+    const hintEl = document.getElementById("export-pdf-destination-hint");
+    const statusEl = document.getElementById("export-pdf-status");
+    const confirmBtn = document.getElementById("btn-confirm-export-pdf");
+
+    const suggestedName = BESM4EStorage.formatSafeFilename(currentCharacter, ".pdf");
+    if (fnameInput) fnameInput.value = suggestedName;
+    if (statusEl) {
+      statusEl.style.display = "none";
+      statusEl.textContent = "";
+    }
+    if (confirmBtn) confirmBtn.disabled = false;
+
+    const savedFolder = (() => {
+      try { return (localStorage.getItem(PDF_EXPORT_FOLDER_KEY) || "").trim(); } catch (e) { return ""; }
+    })();
+    const defaultFolderName = BESM4EStorage.getDefaultFolderName() || "";
+
+    const serverInfo = await detectLocalServerExportInfo();
+    const dirHandle = await BESM4EStorage.getDefaultFolderHandle();
+
+    if (folderInput) {
+      if (serverInfo && serverInfo.ok) {
+        folderInput.value = savedFolder || defaultFolderName || serverInfo.defaultExportDir || "exports";
+      } else {
+        folderInput.value = (dirHandle && dirHandle.name) || savedFolder || defaultFolderName || "Browser Downloads";
+      }
+    }
+
+    if (hintEl) {
+      if (serverInfo && serverInfo.ok) {
+        hintEl.textContent = "Direct disk export active — saves directly to the folder above without opening the native browser save dialog.";
+      } else if (dirHandle) {
+        hintEl.textContent = `Direct folder export active — saves directly into "${dirHandle.name}" without opening the native browser save dialog.`;
+      } else {
+        hintEl.textContent = "Tip: Click 'Choose Folder' to save directly to a folder without triggering the browser's save dialog.";
+      }
+    }
+
+    openModal("modal-export-pdf");
+    if (fnameInput) {
+      setTimeout(() => {
+        fnameInput.focus();
+        fnameInput.select();
+      }, 50);
+    }
+  }
+
+  window.openExportPdfModal = openExportPdfModal;
+
   async function exportCharacterPDF() {
     if (!currentCharacter) return;
     try {
@@ -1961,14 +2111,22 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const fname = BESM4EStorage.formatSafeFilename(currentCharacter, ".pdf");
+    const fnameInput = document.getElementById("export-pdf-filename");
+    const folderInput = document.getElementById("export-pdf-folder-path");
+    const rawFname = fnameInput && fnameInput.value.trim() ? fnameInput.value.trim() : BESM4EStorage.formatSafeFilename(currentCharacter, ".pdf");
+    const fname = rawFname.toLowerCase().endsWith(".pdf") ? rawFname : `${rawFname}.pdf`;
+    const folderPath = folderInput ? folderInput.value.trim() : "";
 
     if (typeof html2pdf === "undefined") {
+      closeModal("modal-export-pdf");
       showToast("Opening Print / Save as PDF dialog...");
       openPrintPreview();
       setTimeout(() => { window.print(); }, 250);
       return;
     }
+
+    // Close the export modal before generating so no app dialog can ever obscure a save flow
+    closeModal("modal-export-pdf");
 
     // 1. Preserve scroll position and scroll to (0, 0)
     // html2canvas calculates coordinates relative to document scroll; scrolling to (0, 0)
@@ -2019,28 +2177,85 @@ document.addEventListener("DOMContentLoaded", () => {
       pagebreak: { mode: ["css", "legacy"] }
     };
 
+    let pdfBlob = null;
     try {
-      await html2pdf().set(opt).from(sandbox).save();
-      showToast(`Exported "${fname}" as PDF!`);
+      pdfBlob = await html2pdf().set(opt).from(sandbox).outputPdf("blob");
     } catch (err) {
       console.error("PDF export error:", err);
-      showToast("Direct download failed. Opening Print / Save as PDF dialog...");
-      openPrintPreview();
-      setTimeout(() => { window.print(); }, 250);
     } finally {
       if (sandbox.parentNode) sandbox.parentNode.removeChild(sandbox);
       if (loadingOverlay.parentNode) loadingOverlay.parentNode.removeChild(loadingOverlay);
       window.scrollTo(prevScrollX, prevScrollY);
     }
+
+    if (pdfBlob) {
+      try {
+        const saveResult = await savePdfBlobDirectly(pdfBlob, fname, folderPath);
+        if (saveResult && saveResult.savedPath) {
+          showToast(`Exported "${saveResult.filename}" to ${saveResult.savedPath}`, 4000);
+        } else {
+          showToast(`Exported "${fname}" as PDF!`);
+        }
+      } catch (saveErr) {
+        console.error("PDF save error:", saveErr);
+        showToast("Direct save failed. Opening Print / Save as PDF dialog...");
+        openPrintPreview();
+        setTimeout(() => { window.print(); }, 250);
+      }
+    } else {
+      showToast("Direct download failed. Opening Print / Save as PDF dialog...");
+      openPrintPreview();
+      setTimeout(() => { window.print(); }, 250);
+    }
   }
 
   window.exportCharacterPDF = exportCharacterPDF;
+
+  // Export PDF Modal Controls
+  const btnConfirmExportPdf = document.getElementById("btn-confirm-export-pdf");
+  if (btnConfirmExportPdf) {
+    btnConfirmExportPdf.addEventListener("click", () => {
+      exportCharacterPDF();
+    });
+  }
+
+  const exportPdfFilenameInput = document.getElementById("export-pdf-filename");
+  if (exportPdfFilenameInput) {
+    exportPdfFilenameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        exportCharacterPDF();
+      }
+    });
+  }
+
+  const btnExportPdfBrowseFolder = document.getElementById("btn-export-pdf-browse-folder");
+  if (btnExportPdfBrowseFolder) {
+    btnExportPdfBrowseFolder.addEventListener("click", async () => {
+      const folderInput = document.getElementById("export-pdf-folder-path");
+      const hintEl = document.getElementById("export-pdf-destination-hint");
+      if (typeof window !== "undefined" && window.isSecureContext && window.showDirectoryPicker) {
+        const res = await BESM4EStorage.pickDefaultFolder();
+        if (res && res.success) {
+          if (folderInput) folderInput.value = res.name;
+          updateDefaultFolderDisplay();
+          if (hintEl) {
+            hintEl.textContent = `Direct folder export active — saves directly into "${res.name}" without opening the native browser save dialog.`;
+          }
+          showToast(`Export folder set to "${res.name}"`);
+        }
+      } else {
+        if (folderInput) folderInput.focus();
+        showToast("Enter the destination folder path directly in the Save Folder field.");
+      }
+    });
+  }
 
   // File Menu: Export Character as PDF
   const btnMenuExportPdf = document.getElementById("btn-menu-export-pdf") || document.getElementById("btn-menu-export-md");
   if (btnMenuExportPdf) {
     btnMenuExportPdf.addEventListener("click", () => {
-      exportCharacterPDF();
+      openExportPdfModal();
     });
   }
 
@@ -2070,7 +2285,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnModalExportPdf = document.getElementById("btn-modal-export-pdf") || document.getElementById("btn-modal-copy-markdown");
   if (btnModalExportPdf) {
     btnModalExportPdf.addEventListener("click", () => {
-      exportCharacterPDF();
+      openExportPdfModal();
     });
   }
 
