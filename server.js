@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const PORT = 3000;
 const MIME_TYPES = {
@@ -12,6 +13,16 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml'
 };
+
+function getDefaultDocumentsDir() {
+  const docs = path.join(os.homedir(), 'Documents');
+  try {
+    if (fs.existsSync(docs) && fs.statSync(docs).isDirectory()) {
+      return docs;
+    }
+  } catch (e) {}
+  return os.homedir();
+}
 
 function getAvailableDrives() {
   if (process.platform !== 'win32') return ['/'];
@@ -30,9 +41,9 @@ const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   let reqPath = parsedUrl.pathname;
 
-  // Local API: Query default export directory
+  // Local API: Query default export directory (user Documents folder)
   if (req.method === 'GET' && reqPath === '/api/export-info') {
-    const defaultExportDir = path.join(__dirname, 'exports');
+    const defaultExportDir = getDefaultDocumentsDir();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=UTF-8' });
     res.end(JSON.stringify({ ok: true, defaultExportDir, appDir: __dirname, drives: getAvailableDrives() }));
     return;
@@ -43,8 +54,8 @@ const server = http.createServer((req, res) => {
     try {
       const requested = (parsedUrl.searchParams.get('path') || '').trim();
       let candidate = requested
-        ? (path.isAbsolute(requested) ? requested : path.resolve(__dirname, requested))
-        : path.join(__dirname, 'exports');
+        ? (path.isAbsolute(requested) ? requested : path.resolve(getDefaultDocumentsDir(), requested))
+        : getDefaultDocumentsDir();
 
       // Walk up until we find an existing directory (e.g. if ./exports hasn't been created yet)
       while (candidate && !fs.existsSync(candidate)) {
@@ -127,8 +138,8 @@ const server = http.createServer((req, res) => {
 
         const rawFolder = (body.folderPath || '').toString().trim();
         const targetDir = rawFolder
-          ? (path.isAbsolute(rawFolder) ? rawFolder : path.resolve(__dirname, rawFolder))
-          : path.join(__dirname, 'exports');
+          ? (path.isAbsolute(rawFolder) ? rawFolder : path.resolve(getDefaultDocumentsDir(), rawFolder))
+          : getDefaultDocumentsDir();
 
         if (!body.pdfBase64 || typeof body.pdfBase64 !== 'string') {
           res.writeHead(400, { 'Content-Type': 'application/json; charset=UTF-8' });

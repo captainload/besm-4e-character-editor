@@ -295,14 +295,19 @@ const BESM4EStorage = {
     return await this.getDefaultFolderHandle();
   },
 
-  async selectPdfExportRootFolder() {
+  async selectPdfExportRootFolder(startInHandle) {
     if (typeof window !== "undefined" && window.showDirectoryPicker && (window.isSecureContext !== false)) {
       try {
         let dirHandle;
+        const startIn = startInHandle || this._pdfExportFolderHandle || "documents";
         try {
-          dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          dirHandle = await window.showDirectoryPicker({ mode: "readwrite", startIn });
         } catch (optErr) {
-          dirHandle = await window.showDirectoryPicker();
+          try {
+            dirHandle = await window.showDirectoryPicker({ mode: "readwrite", startIn: "documents" });
+          } catch (optErr2) {
+            dirHandle = await window.showDirectoryPicker();
+          }
         }
         await this.setPdfExportFolderHandle(dirHandle);
         return { success: true, folderName: dirHandle.name, handle: dirHandle };

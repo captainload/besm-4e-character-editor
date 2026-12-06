@@ -1,5 +1,5 @@
 {
-  "version": "1.9.65",
+  "version": "1.9.66",
   "releaseDate": "2026-12-05",
-  "notes": "Replaced static PDF folder fallback with a real client-side FileSystemDirectoryHandle tree walker so users can walk their local directory tree even without the local Node server."
+  "notes": "Updated Export PDF dialog with 'Export PDF to' button directly in front of the destination folder, defaulted first export to user Documents, and wired gesture-safe 'Browse Folder' full local file tree browsing starting at the last exported folder."
 }
