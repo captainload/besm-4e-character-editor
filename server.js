@@ -13,14 +13,86 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml'
 };
 
+function getAvailableDrives() {
+  if (process.platform !== 'win32') return ['/'];
+  const drives = [];
+  for (let code = 65; code <= 90; code++) {
+    const letter = String.fromCharCode(code);
+    const root = `${letter}:\\`;
+    try {
+      if (fs.existsSync(root)) drives.push(root);
+    } catch (e) {}
+  }
+  return drives.length > 0 ? drives : ['C:\\'];
+}
+
 const server = http.createServer((req, res) => {
-  let reqPath = req.url.split('?')[0];
+  const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
+  let reqPath = parsedUrl.pathname;
 
   // Local API: Query default export directory
   if (req.method === 'GET' && reqPath === '/api/export-info') {
     const defaultExportDir = path.join(__dirname, 'exports');
     res.writeHead(200, { 'Content-Type': 'application/json; charset=UTF-8' });
-    res.end(JSON.stringify({ ok: true, defaultExportDir, appDir: __dirname }));
+    res.end(JSON.stringify({ ok: true, defaultExportDir, appDir: __dirname, drives: getAvailableDrives() }));
+    return;
+  }
+
+  // Local API: List directory contents for in-app PDF file tree browser
+  if (req.method === 'GET' && reqPath === '/api/list-dir') {
+    try {
+      const requested = (parsedUrl.searchParams.get('path') || '').trim();
+      let candidate = requested
+        ? (path.isAbsolute(requested) ? requested : path.resolve(__dirname, requested))
+        : path.join(__dirname, 'exports');
+
+      // Walk up until we find an existing directory (e.g. if ./exports hasn't been created yet)
+      while (candidate && !fs.existsSync(candidate)) {
+        const parent = path.dirname(candidate);
+        if (parent === candidate) break;
+        candidate = parent;
+      }
+      if (!candidate || !fs.existsSync(candidate) || !fs.statSync(candidate).isDirectory()) {
+        candidate = __dirname;
+      }
+
+      const currentPath = path.resolve(candidate);
+      const parentCandidate = path.dirname(currentPath);
+      const parentPath = parentCandidate !== currentPath ? parentCandidate : null;
+
+      const folders = [];
+      const pdfFiles = [];
+      const dirents = fs.readdirSync(currentPath, { withFileTypes: true });
+      for (const entry of dirents) {
+        try {
+          if (entry.name.startsWith('$') || entry.name === 'System Volume Information') continue;
+          const full = path.join(currentPath, entry.name);
+          if (entry.isDirectory()) {
+            folders.push({ name: entry.name, path: full });
+          } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.pdf')) {
+            pdfFiles.push({ name: entry.name, path: full });
+          }
+        } catch (entryErr) {
+          // Skip unreadable entries
+        }
+      }
+
+      folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      pdfFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=UTF-8' });
+      res.end(JSON.stringify({
+        ok: true,
+        currentPath,
+        parentPath,
+        drives: getAvailableDrives(),
+        folders,
+        pdfFiles
+      }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=UTF-8' });
+      res.end(JSON.stringify({ ok: false, error: err.message || 'Unable to list directory' }));
+    }
     return;
   }
 

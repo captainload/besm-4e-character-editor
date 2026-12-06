@@ -1,5 +1,5 @@
 {
-  "version": "1.9.63",
+  "version": "1.9.64",
   "releaseDate": "2026-12-05",
-  "notes": "Added themed Export Character as PDF dialog that completely supplants the native browser save dialog via direct local server / folder handle PDF writing and clean overlay ordering."
+  "notes": "Added an in-app PDF export file tree browser triggered by the Browse button, defaulting to the last location a PDF was exported to."
 }

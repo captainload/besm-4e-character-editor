@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BESM 4E: Character Architect</title>
-  <link rel="stylesheet" href="css/app.css?v=1.9.63">
+  <link rel="stylesheet" href="css/app.css?v=1.9.64">
   <!-- Favicon / Brand SVG icon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23111827'/><path d='M25 75 L50 25 L75 75 Z' fill='none' stroke='%2306b6d4' stroke-width='10'/><circle cx='50' cy='60' r='10' fill='%23ef4444'/></svg>">
 </head>
@@ -2145,7 +2145,7 @@
         <div style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 0.5rem;">
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Current Version:</span>
-            <span id="about-version-display" style="font-weight: 700; color: var(--text-main);">v1.9.63</span>
+            <span id="about-version-display" style="font-weight: 700; color: var(--text-main);">v1.9.64</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Release Date:</span>
@@ -2243,7 +2243,7 @@
        MODAL: Export Character as PDF (Supplants Native Browser Save Dialog)
        ======================================================================== -->
   <div class="modal-backdrop" id="modal-export-pdf">
-    <div class="modal-box" style="max-width: 580px; font-size: 12pt;">
+    <div class="modal-box" style="max-width: 680px; font-size: 12pt;">
       <div class="modal-header">
         <span class="modal-title" style="font-size: 13pt; font-weight: 700;">📄 Export Character as PDF</span>
         <button type="button" class="btn btn-secondary btn-sm modal-close-btn" id="btn-close-export-pdf" title="Close">✕</button>
@@ -2258,10 +2258,29 @@
           <label class="form-label" for="export-pdf-folder-path" style="font-weight: 700; font-size: 12pt;">Save Folder:</label>
           <div style="display: flex; gap: 0.45rem; align-items: center;">
             <input type="text" class="form-control" id="export-pdf-folder-path" placeholder="Default export folder" autocomplete="off" style="flex: 1; font-size: 12pt;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pdf-browse-folder" title="Choose destination folder" style="font-size: 12pt; white-space: nowrap;">📂 Choose Folder</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pdf-browse-folder" aria-expanded="false" aria-controls="export-pdf-file-tree-panel" title="Open file tree browser starting at last PDF export location" style="font-size: 12pt; white-space: nowrap;">📂 Browse...</button>
           </div>
           <div id="export-pdf-destination-hint" style="font-size: 12pt; color: var(--text-muted); margin-top: 0.4rem; line-height: 1.4;">
             Saves directly to disk without opening the native browser save dialog.
+          </div>
+        </div>
+
+        <!-- In-App File Tree Browser (Defaults to last PDF export location) -->
+        <div id="export-pdf-file-tree-panel" class="export-pdf-file-tree-panel" style="display: none;">
+          <div class="export-pdf-tree-toolbar">
+            <div id="export-pdf-tree-drives" style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;"></div>
+            <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pdf-tree-up" title="Go to parent folder" style="font-size: 12pt;">⬆️ Up</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pdf-tree-last" title="Jump to last PDF export folder" style="font-size: 12pt;">🕒 Last Export</button>
+            </div>
+          </div>
+          <div id="export-pdf-tree-current-path" class="export-pdf-tree-current-path" title="Current browsed folder"></div>
+          <div id="export-pdf-file-tree" class="folder-tree-container export-pdf-file-tree" role="tree" aria-label="PDF Export File Tree Browser">
+            <!-- Populated dynamically -->
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;">
+            <span style="font-size: 12pt; color: var(--text-muted);">Click a folder to select, double-click (or Open) to enter.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-export-pdf-tree-select" style="font-size: 12pt; font-weight: 700;">✓ Use This Folder</button>
           </div>
         </div>
 
@@ -2294,12 +2313,12 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/trait_descriptions.js?v=1.9.63"></script>
-  <script src="js/rules.js?v=1.9.63"></script>
-  <script src="js/character.js?v=1.9.63"></script>
-  <script src="js/storage.js?v=1.9.63"></script>
-  <script src="js/roller.js?v=1.9.63"></script>
+  <script src="js/trait_descriptions.js?v=1.9.64"></script>
+  <script src="js/rules.js?v=1.9.64"></script>
+  <script src="js/character.js?v=1.9.64"></script>
+  <script src="js/storage.js?v=1.9.64"></script>
+  <script src="js/roller.js?v=1.9.64"></script>
   <script src="js/html2pdf.bundle.min.js"></script>
-  <script src="js/app.js?v=1.9.63"></script>
+  <script src="js/app.js?v=1.9.64"></script>
 </body>
 </html>
