@@ -1424,7 +1424,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.64",
+    version: "1.9.65",
     commit: "HEAD",
     releaseDate: "2026-12-05",
     repo: "captainload/besm-4e-character-editor",
@@ -2010,26 +2010,51 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 2. Direct write via File System Access API Default Folder Handle (no native save dialog)
+    // 2. Direct write via File System Access API Handle (walked subfolder or last exported PDF folder)
     try {
-      const dirHandle = await BESM4EStorage.getDefaultFolderHandle();
-      if (dirHandle && typeof dirHandle.getFileHandle === "function") {
+      let targetHandle = exportPdfSelectedDirHandle || null;
+      let displayPath = "";
+
+      if (targetHandle) {
+        displayPath = exportPdfTreeSelectedPath || targetHandle.name || "";
+      } else {
+        const rootHandle = await BESM4EStorage.getPdfExportFolderHandle();
+        if (rootHandle && typeof rootHandle.getDirectoryHandle === "function") {
+          targetHandle = rootHandle;
+          const subpath = getLastPdfExportSubpath();
+          const parts = [rootHandle.name];
+          for (const seg of subpath) {
+            try {
+              targetHandle = await targetHandle.getDirectoryHandle(seg);
+              parts.push(seg);
+            } catch (e) {
+              break;
+            }
+          }
+          displayPath = parts.join("/");
+        }
+      }
+
+      if (targetHandle && typeof targetHandle.getFileHandle === "function") {
         let perm = "granted";
-        if (typeof dirHandle.queryPermission === "function") {
-          perm = await dirHandle.queryPermission({ mode: "readwrite" });
-          if (perm !== "granted" && typeof dirHandle.requestPermission === "function") {
-            perm = await dirHandle.requestPermission({ mode: "readwrite" });
+        if (typeof targetHandle.queryPermission === "function") {
+          perm = await targetHandle.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted" && typeof targetHandle.requestPermission === "function") {
+            perm = await targetHandle.requestPermission({ mode: "readwrite" });
           }
         }
         if (perm === "granted") {
-          const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+          const fileHandle = await targetHandle.getFileHandle(filename, { create: true });
           const writable = await fileHandle.createWritable();
           await writable.write(pdfBlob);
           await writable.close();
-          if (dirHandle.name) {
-            try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, dirHandle.name); } catch (e) {}
+          if (displayPath) {
+            try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, displayPath); } catch (e) {}
           }
-          return { ok: true, method: "directoryHandle", filename, savedPath: `${dirHandle.name}/${filename}` };
+          if (exportPdfSelectedSubpath && Array.isArray(exportPdfSelectedSubpath)) {
+            saveLastPdfExportSubpath(exportPdfSelectedSubpath);
+          }
+          return { ok: true, method: "directoryHandle", filename, savedPath: `${displayPath || targetHandle.name}/${filename}` };
         }
       }
     } catch (err) {
@@ -2075,13 +2100,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const defaultFolderName = BESM4EStorage.getDefaultFolderName() || "";
 
     const serverInfo = await detectLocalServerExportInfo();
-    const dirHandle = await BESM4EStorage.getDefaultFolderHandle();
+    const dirHandle = await BESM4EStorage.getPdfExportFolderHandle();
+    const savedSubpath = getLastPdfExportSubpath();
 
     if (folderInput) {
       if (serverInfo && serverInfo.ok) {
         folderInput.value = savedFolder || defaultFolderName || serverInfo.defaultExportDir || "exports";
+      } else if (dirHandle) {
+        folderInput.value = savedSubpath.length > 0 ? `${dirHandle.name}/${savedSubpath.join("/")}` : (savedFolder || dirHandle.name);
       } else {
-        folderInput.value = (dirHandle && dirHandle.name) || savedFolder || defaultFolderName || "Browser Downloads";
+        folderInput.value = savedFolder || defaultFolderName || "Click Browse... to choose a folder";
       }
     }
 
@@ -2089,9 +2117,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (serverInfo && serverInfo.ok) {
         hintEl.textContent = "Direct disk export active — saves directly to the folder above without opening the native browser save dialog.";
       } else if (dirHandle) {
-        hintEl.textContent = `Direct folder export active — saves directly into "${dirHandle.name}" without opening the native browser save dialog.`;
+        hintEl.textContent = `Direct folder export active — click 'Browse...' to walk folders inside "${dirHandle.name}" or pick a new root folder.`;
       } else {
-        hintEl.textContent = "Tip: Click 'Choose Folder' to save directly to a folder without triggering the browser's save dialog.";
+        hintEl.textContent = "Click 'Browse...' to link a local folder and walk its file tree directly inside this dialog.";
       }
     }
 
@@ -2238,9 +2266,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // In-App PDF File Tree Browser (Defaults to Last PDF Export Location)
-  let exportPdfTreeCurrentPath = "";
-  let exportPdfTreeParentPath = null;
-  let exportPdfTreeSelectedPath = "";
+  const PDF_EXPORT_SUBPATH_KEY = "besm4e_pdf_export_subpath";
+  var exportPdfTreeMode = "server"; // "server" | "handle"
+  var exportPdfTreeCurrentPath = "";
+  var exportPdfTreeParentPath = null;
+  var exportPdfTreeSelectedPath = "";
+  var exportPdfHandleStack = []; // [{ name, handle }]
+  var exportPdfSelectedDirHandle = null;
+  var exportPdfSelectedSubpath = null;
 
   function getLastPdfExportFolder() {
     try {
@@ -2250,11 +2283,244 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function getLastPdfExportSubpath() {
+    try {
+      const raw = localStorage.getItem(PDF_EXPORT_SUBPATH_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(s => typeof s === "string" && s.length > 0) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveLastPdfExportSubpath(subpath) {
+    try {
+      localStorage.setItem(PDF_EXPORT_SUBPATH_KEY, JSON.stringify(Array.isArray(subpath) ? subpath : []));
+    } catch (e) {}
+  }
+
   function closeExportPdfFileTree() {
     const panel = document.getElementById("export-pdf-file-tree-panel");
     const btnBrowse = document.getElementById("btn-export-pdf-browse-folder");
     if (panel) panel.style.display = "none";
     if (btnBrowse) btnBrowse.setAttribute("aria-expanded", "false");
+  }
+
+  function getHandleStackDisplayPath(stack) {
+    return (stack || []).map(item => item.name).join("/");
+  }
+
+  function getHandleStackSubpath(stack) {
+    return (stack || []).slice(1).map(item => item.name);
+  }
+
+  async function renderExportPdfHandleTree() {
+    const treeEl = document.getElementById("export-pdf-file-tree");
+    const pathEl = document.getElementById("export-pdf-tree-current-path");
+    const drivesEl = document.getElementById("export-pdf-tree-drives");
+    const btnUp = document.getElementById("btn-export-pdf-tree-up");
+    const folderInput = document.getElementById("export-pdf-folder-path");
+    if (!treeEl) return;
+
+    exportPdfTreeMode = "handle";
+
+    // Render "Change Root Folder" button in the drives bar
+    if (drivesEl) {
+      drivesEl.innerHTML = "";
+      const rootBtn = document.createElement("button");
+      rootBtn.type = "button";
+      rootBtn.className = "btn btn-secondary btn-sm";
+      rootBtn.style.cssText = "font-size: 12pt; padding: 0.2rem 0.55rem;";
+      rootBtn.textContent = "💻 Choose Root Folder...";
+      rootBtn.addEventListener("click", async () => {
+        const res = await BESM4EStorage.selectPdfExportRootFolder();
+        if (res && res.success && res.handle) {
+          exportPdfHandleStack = [{ name: res.handle.name, handle: res.handle }];
+          exportPdfSelectedDirHandle = res.handle;
+          exportPdfSelectedSubpath = [];
+          saveLastPdfExportSubpath([]);
+          try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.handle.name); } catch (e) {}
+          await renderExportPdfHandleTree();
+          showToast(`Browsing "${res.handle.name}"`);
+        }
+      });
+      drivesEl.appendChild(rootBtn);
+    }
+
+    if (!exportPdfHandleStack || exportPdfHandleStack.length === 0) {
+      if (pathEl) pathEl.textContent = "No local folder linked yet";
+      if (btnUp) btnUp.disabled = true;
+      treeEl.innerHTML = "";
+
+      const promptBox = document.createElement("div");
+      promptBox.style.cssText = "padding: 0.9rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; font-size: 12pt; color: var(--text-muted);";
+      promptBox.innerHTML = `
+        <div>Select a local folder on your computer to walk its full directory tree right inside this dialog.</div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-export-pdf-link-root" style="font-size: 12pt; font-weight: 700;">📂 Select Local Folder to Browse...</button>
+      `;
+      promptBox.querySelector("#btn-export-pdf-link-root").addEventListener("click", async () => {
+        const res = await BESM4EStorage.selectPdfExportRootFolder();
+        if (res && res.success && res.handle) {
+          exportPdfHandleStack = [{ name: res.handle.name, handle: res.handle }];
+          exportPdfSelectedDirHandle = res.handle;
+          exportPdfSelectedSubpath = [];
+          saveLastPdfExportSubpath([]);
+          try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.handle.name); } catch (e) {}
+          await renderExportPdfHandleTree();
+        }
+      });
+      treeEl.appendChild(promptBox);
+      return;
+    }
+
+    const currentEntry = exportPdfHandleStack[exportPdfHandleStack.length - 1];
+    const currentHandle = currentEntry.handle;
+    const currentDisplay = getHandleStackDisplayPath(exportPdfHandleStack);
+    const currentSubpath = getHandleStackSubpath(exportPdfHandleStack);
+
+    exportPdfTreeCurrentPath = currentDisplay;
+    exportPdfTreeSelectedPath = currentDisplay;
+    exportPdfSelectedDirHandle = currentHandle;
+    exportPdfSelectedSubpath = currentSubpath;
+
+    if (pathEl) pathEl.textContent = currentDisplay;
+    if (folderInput) folderInput.value = currentDisplay;
+    if (btnUp) btnUp.disabled = exportPdfHandleStack.length <= 1;
+
+    // Verify / request permission if needed
+    try {
+      if (typeof currentHandle.queryPermission === "function") {
+        let perm = await currentHandle.queryPermission({ mode: "readwrite" });
+        if (perm !== "granted" && typeof currentHandle.requestPermission === "function") {
+          perm = await currentHandle.requestPermission({ mode: "readwrite" });
+        }
+        if (perm !== "granted") {
+          treeEl.innerHTML = "";
+          const permBox = document.createElement("div");
+          permBox.style.cssText = "padding: 0.9rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; font-size: 12pt; color: var(--text-muted);";
+          permBox.innerHTML = `
+            <div>Browser permission is needed to browse <strong>${escapeHtml(currentDisplay)}</strong>.</div>
+            <button type="button" class="btn btn-primary btn-sm" style="font-size: 12pt; font-weight: 700;">🔓 Grant Folder Access</button>
+          `;
+          permBox.querySelector("button").addEventListener("click", async () => {
+            await renderExportPdfHandleTree();
+          });
+          treeEl.appendChild(permBox);
+          return;
+        }
+      }
+
+      const folders = [];
+      const pdfFiles = [];
+      for await (const [name, entry] of currentHandle.entries()) {
+        if (entry.kind === "directory") {
+          folders.push({ name, handle: entry });
+        } else if (entry.kind === "file" && name.toLowerCase().endsWith(".pdf")) {
+          pdfFiles.push({ name, handle: entry });
+        }
+      }
+
+      folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+      pdfFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+
+      treeEl.innerHTML = "";
+      if (folders.length === 0 && pdfFiles.length === 0) {
+        treeEl.innerHTML = '<div style="padding: 0.75rem; color: var(--text-muted); font-style: italic; font-size: 12pt;">(Empty folder — ready for PDF export)</div>';
+        return;
+      }
+
+      folders.forEach(folder => {
+        const subPathDisplay = `${currentDisplay}/${folder.name}`;
+        const subPathArr = [...currentSubpath, folder.name];
+        const row = document.createElement("div");
+        row.className = "export-pdf-tree-item";
+        row.setAttribute("role", "treeitem");
+        row.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 0.45rem; min-width: 0; overflow: hidden;">
+            <span>📁</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(folder.name)}</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm btn-open-subdir" style="font-size: 12pt; padding: 0.1rem 0.45rem; flex-shrink: 0;">Open ▸</button>
+        `;
+        row.addEventListener("click", () => {
+          treeEl.querySelectorAll(".export-pdf-tree-item").forEach(el => el.classList.remove("selected"));
+          row.classList.add("selected");
+          exportPdfTreeSelectedPath = subPathDisplay;
+          exportPdfSelectedDirHandle = folder.handle;
+          exportPdfSelectedSubpath = subPathArr;
+          if (folderInput) folderInput.value = subPathDisplay;
+        });
+        row.addEventListener("dblclick", () => {
+          exportPdfHandleStack.push({ name: folder.name, handle: folder.handle });
+          renderExportPdfHandleTree();
+        });
+        const openBtn = row.querySelector(".btn-open-subdir");
+        if (openBtn) {
+          openBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            exportPdfHandleStack.push({ name: folder.name, handle: folder.handle });
+            renderExportPdfHandleTree();
+          });
+        }
+        treeEl.appendChild(row);
+      });
+
+      pdfFiles.forEach(file => {
+        const row = document.createElement("div");
+        row.className = "export-pdf-tree-item pdf-file";
+        row.setAttribute("role", "treeitem");
+        row.title = "Click to use this PDF filename";
+        row.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 0.45rem; min-width: 0; overflow: hidden;">
+            <span>📄</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(file.name)}</span>
+          </div>
+          <span style="font-size: 12pt; color: var(--text-muted); flex-shrink: 0;">PDF</span>
+        `;
+        row.addEventListener("click", () => {
+          const fnameInput = document.getElementById("export-pdf-filename");
+          if (fnameInput) fnameInput.value = file.name;
+          showToast(`Filename set to "${file.name}"`);
+        });
+        treeEl.appendChild(row);
+      });
+    } catch (err) {
+      treeEl.innerHTML = `<div style="padding: 0.75rem; color: var(--color-danger); font-size: 12pt;">Unable to read folder: ${escapeHtml(err.message || "Permission denied")}</div>`;
+    }
+  }
+
+  async function openExportPdfHandleTreeAtLastExport() {
+    let rootHandle = await BESM4EStorage.getPdfExportFolderHandle();
+    if (!rootHandle && typeof window !== "undefined" && window.showDirectoryPicker && (window.isSecureContext !== false)) {
+      const res = await BESM4EStorage.selectPdfExportRootFolder();
+      if (res && res.success && res.handle) {
+        rootHandle = res.handle;
+        saveLastPdfExportSubpath([]);
+        try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, rootHandle.name); } catch (e) {}
+      }
+    }
+
+    if (!rootHandle) {
+      exportPdfHandleStack = [];
+      await renderExportPdfHandleTree();
+      return;
+    }
+
+    // Walk down to the last exported PDF subfolder if it still exists
+    const stack = [{ name: rootHandle.name, handle: rootHandle }];
+    let cursor = rootHandle;
+    const lastSubpath = getLastPdfExportSubpath();
+    for (const seg of lastSubpath) {
+      try {
+        cursor = await cursor.getDirectoryHandle(seg);
+        stack.push({ name: seg, handle: cursor });
+      } catch (e) {
+        break;
+      }
+    }
+    exportPdfHandleStack = stack;
+    await renderExportPdfHandleTree();
   }
 
   async function loadExportPdfTreeDirectory(requestedPath) {
@@ -2274,9 +2540,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await resp.json();
       if (!data || !data.ok) throw new Error((data && data.error) || "Failed to list directory");
 
+      exportPdfTreeMode = "server";
       exportPdfTreeCurrentPath = data.currentPath || "";
       exportPdfTreeParentPath = data.parentPath || null;
       exportPdfTreeSelectedPath = exportPdfTreeCurrentPath;
+      exportPdfSelectedDirHandle = null;
 
       if (pathEl) pathEl.textContent = exportPdfTreeCurrentPath;
       if (folderInput) folderInput.value = exportPdfTreeCurrentPath;
@@ -2359,52 +2627,8 @@ document.addEventListener("DOMContentLoaded", () => {
         treeEl.appendChild(row);
       });
     } catch (err) {
-      // Static-hosting fallback tree when local Node server is not running
-      if (pathEl) pathEl.textContent = requestedPath || getLastPdfExportFolder() || "Select Folder";
-      if (btnUp) btnUp.disabled = true;
-      if (drivesEl) drivesEl.innerHTML = "";
-
-      const candidates = [
-        getLastPdfExportFolder(),
-        BESM4EStorage.getDefaultFolderName(),
-        "exports",
-        "Documents",
-        "Downloads",
-        "Desktop"
-      ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
-
-      treeEl.innerHTML = "";
-      candidates.forEach(name => {
-        const row = document.createElement("div");
-        row.className = "export-pdf-tree-item";
-        row.setAttribute("role", "treeitem");
-        row.innerHTML = `<div style="display: flex; align-items: center; gap: 0.45rem;"><span>📁</span><span>${escapeHtml(name)}</span></div>`;
-        row.addEventListener("click", () => {
-          treeEl.querySelectorAll(".export-pdf-tree-item").forEach(el => el.classList.remove("selected"));
-          row.classList.add("selected");
-          exportPdfTreeSelectedPath = name;
-          if (folderInput) folderInput.value = name;
-        });
-        treeEl.appendChild(row);
-      });
-
-      if (typeof window !== "undefined" && window.isSecureContext && window.showDirectoryPicker) {
-        const pickRow = document.createElement("div");
-        pickRow.style.cssText = "margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px solid var(--border-subtle);";
-        pickRow.innerHTML = '<button type="button" class="btn btn-secondary btn-sm" style="font-size: 12pt; width: 100%;">💻 Link Computer Folder...</button>';
-        pickRow.querySelector("button").addEventListener("click", async () => {
-          const res = await BESM4EStorage.pickDefaultFolder();
-          if (res && res.success) {
-            exportPdfTreeSelectedPath = res.name;
-            if (folderInput) folderInput.value = res.name;
-            try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.name); } catch (e) {}
-            updateDefaultFolderDisplay();
-            closeExportPdfFileTree();
-            showToast(`Export folder set to "${res.name}"`);
-          }
-        });
-        treeEl.appendChild(pickRow);
-      }
+      // Client-side File System Access API real local file tree walker
+      await openExportPdfHandleTreeAtLastExport();
     }
   }
 
@@ -2440,7 +2664,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnExportPdfTreeUp = document.getElementById("btn-export-pdf-tree-up");
   if (btnExportPdfTreeUp) {
     btnExportPdfTreeUp.addEventListener("click", () => {
-      if (exportPdfTreeParentPath) {
+      if (exportPdfTreeMode === "handle") {
+        if (exportPdfHandleStack.length > 1) {
+          exportPdfHandleStack.pop();
+          renderExportPdfHandleTree();
+        }
+      } else if (exportPdfTreeParentPath) {
         loadExportPdfTreeDirectory(exportPdfTreeParentPath);
       }
     });
@@ -2449,6 +2678,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnExportPdfTreeLast = document.getElementById("btn-export-pdf-tree-last");
   if (btnExportPdfTreeLast) {
     btnExportPdfTreeLast.addEventListener("click", () => {
+      if (exportPdfTreeMode === "handle") {
+        openExportPdfHandleTreeAtLastExport();
+        return;
+      }
       const lastDir = getLastPdfExportFolder();
       if (lastDir) {
         loadExportPdfTreeDirectory(lastDir);
@@ -2467,6 +2700,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (chosen) {
         if (folderInput) folderInput.value = chosen;
         try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, chosen); } catch (e) {}
+      }
+      if (exportPdfTreeMode === "handle" && Array.isArray(exportPdfSelectedSubpath)) {
+        saveLastPdfExportSubpath(exportPdfSelectedSubpath);
       }
       closeExportPdfFileTree();
     });

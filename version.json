@@ -1,5 +1,5 @@
 {
-  "version": "1.9.64",
+  "version": "1.9.65",
   "releaseDate": "2026-12-05",
-  "notes": "Added an in-app PDF export file tree browser triggered by the Browse button, defaulting to the last location a PDF was exported to."
+  "notes": "Replaced static PDF folder fallback with a real client-side FileSystemDirectoryHandle tree walker so users can walk their local directory tree even without the local Node server."
 }

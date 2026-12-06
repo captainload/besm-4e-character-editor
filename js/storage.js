@@ -257,6 +257,64 @@ const BESM4EStorage = {
     return { unsupported: true };
   },
 
+  async setPdfExportFolderHandle(handle) {
+    this._pdfExportFolderHandle = handle || null;
+    const db = await this._openDB();
+    if (!db) return;
+    try {
+      const tx = db.transaction("settings", "readwrite");
+      if (handle) {
+        tx.objectStore("settings").put(handle, "pdfExportDir");
+      } else {
+        tx.objectStore("settings").delete("pdfExportDir");
+      }
+    } catch (e) {
+      console.warn("Could not persist PDF export directory handle:", e);
+    }
+  },
+
+  async getPdfExportFolderHandle() {
+    if (this._pdfExportFolderHandle) return this._pdfExportFolderHandle;
+    const db = await this._openDB();
+    if (db) {
+      const stored = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction("settings", "readonly");
+          const req = tx.objectStore("settings").get("pdfExportDir");
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+      if (stored) {
+        this._pdfExportFolderHandle = stored;
+        return stored;
+      }
+    }
+    return await this.getDefaultFolderHandle();
+  },
+
+  async selectPdfExportRootFolder() {
+    if (typeof window !== "undefined" && window.showDirectoryPicker && (window.isSecureContext !== false)) {
+      try {
+        let dirHandle;
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        } catch (optErr) {
+          dirHandle = await window.showDirectoryPicker();
+        }
+        await this.setPdfExportFolderHandle(dirHandle);
+        return { success: true, folderName: dirHandle.name, handle: dirHandle };
+      } catch (err) {
+        if (err.name === "AbortError") return { cancelled: true };
+        console.warn("PDF showDirectoryPicker error:", err);
+        return { unsupported: true, error: err };
+      }
+    }
+    return { unsupported: true };
+  },
+
   formatSafeFilename(charInstance, ext = ".besm4e") {
     const name = charInstance && charInstance.name ? charInstance.name : "character";
     const clean = name.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "character";
