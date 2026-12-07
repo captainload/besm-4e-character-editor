@@ -1,5 +1,5 @@
 {
-  "version": "1.9.66",
-  "releaseDate": "2026-12-05",
-  "notes": "Updated Export PDF dialog with 'Export PDF to' button directly in front of the destination folder, defaulted first export to user Documents, and wired gesture-safe 'Browse Folder' full local file tree browsing starting at the last exported folder."
+  "version": "1.9.67",
+  "releaseDate": "2026-12-07",
+  "notes": "Fixed redundant folder-picker dialog loop when cancelling or browsing folders by handling AbortError immediately and adding re-entrancy protection in PDF Browse Folder."
 }

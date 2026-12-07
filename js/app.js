@@ -1424,9 +1424,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.66",
+    version: "1.9.67",
     commit: "HEAD",
-    releaseDate: "2026-12-05",
+    releaseDate: "2026-12-07",
     repo: "captainload/besm-4e-character-editor",
     repoUrl: "https://github.com/captainload/besm-4e-character-editor"
   };
@@ -1953,8 +1953,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function detectLocalServerExportInfo() {
     if (cachedLocalServerExportInfo !== null) return cachedLocalServerExportInfo;
+    if (typeof window !== "undefined" && (window.location.protocol === "file:" || window.location.hostname.endsWith("github.io"))) {
+      cachedLocalServerExportInfo = false;
+      return false;
+    }
     try {
-      const resp = await fetch("/api/export-info", { method: "GET", cache: "no-store" });
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 600) : null;
+      const resp = await fetch("/api/export-info", {
+        method: "GET",
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
       if (resp.ok) {
         const data = await resp.json();
         if (data && data.ok) {
@@ -2683,38 +2694,50 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.openExportPdfFileTree = openExportPdfFileTree;
 
+  let isBrowsingPdfFolder = false;
+
   async function handleBrowsePdfExportFolder() {
-    // When local Node server is active, open the in-app full OS file tree browser (all drives & folders)
-    if (cachedLocalServerExportInfo && cachedLocalServerExportInfo.ok) {
-      await openExportPdfFileTree();
-      return;
-    }
-
-    // When running in browser-only / static hosting, invoke the local OS folder tree browser
-    // synchronously inside the click gesture, starting at the last exported folder (or Documents on first export)
-    if (typeof window !== "undefined" && window.showDirectoryPicker && (window.isSecureContext !== false)) {
-      const startHandle = exportPdfSelectedDirHandle || cachedPdfExportRootHandle || null;
-      const res = await BESM4EStorage.selectPdfExportRootFolder(startHandle);
-      if (res && res.success && res.handle) {
-        cachedPdfExportRootHandle = res.handle;
-        exportPdfSelectedDirHandle = res.handle;
-        exportPdfSelectedSubpath = [];
-        exportPdfTreeSelectedPath = res.handle.name;
-        saveLastPdfExportSubpath([]);
-        try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.handle.name); } catch (e) {}
-        const folderInput = document.getElementById("export-pdf-folder-path");
-        if (folderInput) folderInput.value = res.handle.name;
-        const hintEl = document.getElementById("export-pdf-destination-hint");
-        if (hintEl) {
-          hintEl.textContent = `Click 'Export PDF to' to save directly into "${res.handle.name}", or 'Browse Folder' to choose another folder.`;
-        }
-        showToast(`PDF export folder set to "${res.handle.name}"`);
+    if (isBrowsingPdfFolder) return;
+    isBrowsingPdfFolder = true;
+    try {
+      // When local Node server is active, open the in-app full OS file tree browser (all drives & folders)
+      if (cachedLocalServerExportInfo && cachedLocalServerExportInfo.ok) {
+        await openExportPdfFileTree();
+        return;
       }
-      return;
-    }
 
-    // Fallback: open in-app file tree panel
-    await openExportPdfFileTree();
+      // When running in browser-only / static hosting, invoke the local OS folder tree browser
+      // ONCE synchronously inside the click gesture, starting at the last exported folder (or Documents on first export)
+      if (typeof window !== "undefined" && window.showDirectoryPicker && (window.isSecureContext !== false)) {
+        const startHandle = exportPdfSelectedDirHandle || cachedPdfExportRootHandle || null;
+        const res = await BESM4EStorage.selectPdfExportRootFolder(startHandle);
+        if (res && res.cancelled) {
+          return;
+        }
+        if (res && res.success && res.handle) {
+          cachedPdfExportRootHandle = res.handle;
+          exportPdfSelectedDirHandle = res.handle;
+          exportPdfSelectedSubpath = [];
+          exportPdfTreeSelectedPath = res.handle.name;
+          saveLastPdfExportSubpath([]);
+          try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.handle.name); } catch (e) {}
+          const folderInput = document.getElementById("export-pdf-folder-path");
+          if (folderInput) folderInput.value = res.handle.name;
+          const hintEl = document.getElementById("export-pdf-destination-hint");
+          if (hintEl) {
+            hintEl.textContent = `Click 'Export PDF to' to save directly into "${res.handle.name}", or 'Browse Folder' to choose another folder.`;
+          }
+          showToast(`PDF export folder set to "${res.handle.name}"`);
+        } else if (res && res.unsupported) {
+          showToast("Folder browser requires Chrome/Edge over http://localhost or https:// (or start start.bat).", 4000);
+        }
+        return;
+      }
+
+      showToast("Folder browser requires Chrome/Edge over http://localhost or https:// (or start start.bat).", 4000);
+    } finally {
+      isBrowsingPdfFolder = false;
+    }
   }
 
   const btnExportPdfBrowseFolder = document.getElementById("btn-export-pdf-browse-folder");

@@ -242,14 +242,19 @@ const BESM4EStorage = {
             mode: "readwrite"
           });
         } catch (optErr) {
-          dirHandle = await window.showDirectoryPicker();
+          if (optErr && optErr.name === "AbortError") return { cancelled: true };
+          if (optErr && optErr.name === "TypeError") {
+            dirHandle = await window.showDirectoryPicker();
+          } else {
+            throw optErr;
+          }
         }
         this._defaultFolderHandle = dirHandle;
         this.setDefaultFolderName(dirHandle.name);
         await this._persistDirHandle(dirHandle);
         return { success: true, folderName: dirHandle.name, handle: dirHandle };
       } catch (err) {
-        if (err.name === "AbortError") return { cancelled: true };
+        if (err && err.name === "AbortError") return { cancelled: true };
         console.warn("showDirectoryPicker error:", err);
         return { unsupported: true, error: err };
       }
@@ -303,16 +308,18 @@ const BESM4EStorage = {
         try {
           dirHandle = await window.showDirectoryPicker({ mode: "readwrite", startIn });
         } catch (optErr) {
-          try {
-            dirHandle = await window.showDirectoryPicker({ mode: "readwrite", startIn: "documents" });
-          } catch (optErr2) {
-            dirHandle = await window.showDirectoryPicker();
+          if (optErr && optErr.name === "AbortError") return { cancelled: true };
+          // Only retry without startIn if the browser rejected the startIn parameter type
+          if (optErr && optErr.name === "TypeError") {
+            dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          } else {
+            throw optErr;
           }
         }
         await this.setPdfExportFolderHandle(dirHandle);
         return { success: true, folderName: dirHandle.name, handle: dirHandle };
       } catch (err) {
-        if (err.name === "AbortError") return { cancelled: true };
+        if (err && err.name === "AbortError") return { cancelled: true };
         console.warn("PDF showDirectoryPicker error:", err);
         return { unsupported: true, error: err };
       }
