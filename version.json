@@ -1,5 +1,5 @@
 {
-  "version": "1.9.67",
+  "version": "1.9.68",
   "releaseDate": "2026-12-07",
-  "notes": "Fixed redundant folder-picker dialog loop when cancelling or browsing folders by handling AbortError immediately and adding re-entrancy protection in PDF Browse Folder."
+  "notes": "Removed intermediate 'Choose Root Folder' UI and stale-handle picker errors so Browse Folder directly opens the local system file browser or full OS file tree."
 }

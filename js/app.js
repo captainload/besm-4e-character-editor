@@ -1424,7 +1424,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.67",
+    version: "1.9.68",
     commit: "HEAD",
     releaseDate: "2026-12-07",
     repo: "captainload/besm-4e-character-editor",
@@ -2365,52 +2365,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     exportPdfTreeMode = "handle";
 
-    // Render "Change Root Folder" button in the drives bar
+    // Clear drives bar when browsing a single folder handle
     if (drivesEl) {
       drivesEl.innerHTML = "";
-      const rootBtn = document.createElement("button");
-      rootBtn.type = "button";
-      rootBtn.className = "btn btn-secondary btn-sm";
-      rootBtn.style.cssText = "font-size: 12pt; padding: 0.2rem 0.55rem;";
-      rootBtn.textContent = "💻 Choose Root Folder...";
-      rootBtn.addEventListener("click", async () => {
-        const res = await BESM4EStorage.selectPdfExportRootFolder();
-        if (res && res.success && res.handle) {
-          exportPdfHandleStack = [{ name: res.handle.name, handle: res.handle }];
-          exportPdfSelectedDirHandle = res.handle;
-          exportPdfSelectedSubpath = [];
-          saveLastPdfExportSubpath([]);
-          try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.handle.name); } catch (e) {}
-          await renderExportPdfHandleTree();
-          showToast(`Browsing "${res.handle.name}"`);
-        }
-      });
-      drivesEl.appendChild(rootBtn);
     }
 
     if (!exportPdfHandleStack || exportPdfHandleStack.length === 0) {
-      if (pathEl) pathEl.textContent = "No local folder linked yet";
-      if (btnUp) btnUp.disabled = true;
-      treeEl.innerHTML = "";
-
-      const promptBox = document.createElement("div");
-      promptBox.style.cssText = "padding: 0.9rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; font-size: 12pt; color: var(--text-muted);";
-      promptBox.innerHTML = `
-        <div>Select a local folder on your computer to walk its full directory tree right inside this dialog.</div>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-export-pdf-link-root" style="font-size: 12pt; font-weight: 700;">📂 Select Local Folder to Browse...</button>
-      `;
-      promptBox.querySelector("#btn-export-pdf-link-root").addEventListener("click", async () => {
-        const res = await BESM4EStorage.selectPdfExportRootFolder();
-        if (res && res.success && res.handle) {
-          exportPdfHandleStack = [{ name: res.handle.name, handle: res.handle }];
-          exportPdfSelectedDirHandle = res.handle;
-          exportPdfSelectedSubpath = [];
-          saveLastPdfExportSubpath([]);
-          try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, res.handle.name); } catch (e) {}
-          await renderExportPdfHandleTree();
-        }
-      });
-      treeEl.appendChild(promptBox);
+      closeExportPdfFileTree();
       return;
     }
 

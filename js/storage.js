@@ -309,9 +309,14 @@ const BESM4EStorage = {
           dirHandle = await window.showDirectoryPicker({ mode: "readwrite", startIn });
         } catch (optErr) {
           if (optErr && optErr.name === "AbortError") return { cancelled: true };
-          // Only retry without startIn if the browser rejected the startIn parameter type
-          if (optErr && optErr.name === "TypeError") {
-            dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          // Only retry once with "documents" if the stored handle was deleted/stale or invalid type
+          if (optErr && (optErr.name === "TypeError" || optErr.name === "NotFoundError")) {
+            try {
+              dirHandle = await window.showDirectoryPicker({ mode: "readwrite", startIn: "documents" });
+            } catch (retryErr) {
+              if (retryErr && retryErr.name === "AbortError") return { cancelled: true };
+              throw retryErr;
+            }
           } else {
             throw optErr;
           }
