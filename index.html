@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BESM 4E: Character Architect</title>
-  <link rel="stylesheet" href="css/app.css?v=1.9.68">
+  <link rel="stylesheet" href="css/app.css?v=1.9.69">
   <!-- Favicon / Brand SVG icon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23111827'/><path d='M25 75 L50 25 L75 75 Z' fill='none' stroke='%2306b6d4' stroke-width='10'/><circle cx='50' cy='60' r='10' fill='%23ef4444'/></svg>">
 </head>
@@ -2145,7 +2145,7 @@
         <div style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 0.5rem;">
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Current Version:</span>
-            <span id="about-version-display" style="font-weight: 700; color: var(--text-main);">v1.9.68</span>
+            <span id="about-version-display" style="font-weight: 700; color: var(--text-main);">v1.9.69</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Release Date:</span>
@@ -2260,6 +2260,7 @@
             <button type="button" class="btn btn-primary" id="btn-confirm-export-pdf" title="Export PDF directly to this folder" style="font-size: 12pt; font-weight: 700; white-space: nowrap;">📄 Export PDF to</button>
             <input type="text" class="form-control" id="export-pdf-folder-path" placeholder="Documents" autocomplete="off" style="flex: 1; min-width: 220px; font-size: 12pt;">
             <button type="button" class="btn btn-secondary" id="btn-export-pdf-browse-folder" aria-expanded="false" aria-controls="export-pdf-file-tree-panel" title="Open file tree browser at the last PDF export location" style="font-size: 12pt; white-space: nowrap;">📂 Browse Folder</button>
+            <input type="file" id="export-pdf-native-folder-input" webkitdirectory directory style="display: none;">
           </div>
           <div id="export-pdf-destination-hint" style="font-size: 12pt; color: var(--text-muted); margin-top: 0.4rem; line-height: 1.4;">
             Click "Export PDF to" to save directly to the location shown, or "Browse Folder" to choose another folder.
@@ -2313,12 +2314,12 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/trait_descriptions.js?v=1.9.68"></script>
-  <script src="js/rules.js?v=1.9.68"></script>
-  <script src="js/character.js?v=1.9.68"></script>
-  <script src="js/storage.js?v=1.9.68"></script>
-  <script src="js/roller.js?v=1.9.68"></script>
+  <script src="js/trait_descriptions.js?v=1.9.69"></script>
+  <script src="js/rules.js?v=1.9.69"></script>
+  <script src="js/character.js?v=1.9.69"></script>
+  <script src="js/storage.js?v=1.9.69"></script>
+  <script src="js/roller.js?v=1.9.69"></script>
   <script src="js/html2pdf.bundle.min.js"></script>
-  <script src="js/app.js?v=1.9.68"></script>
+  <script src="js/app.js?v=1.9.69"></script>
 </body>
 </html>

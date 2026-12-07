@@ -1,5 +1,5 @@
 {
-  "version": "1.9.68",
+  "version": "1.9.69",
   "releaseDate": "2026-12-07",
-  "notes": "Removed intermediate 'Choose Root Folder' UI and stale-handle picker errors so Browse Folder directly opens the local system file browser or full OS file tree."
+  "notes": "Added universal native OS folder browser fallback (webkitdirectory) for file:// and Firefox so Browse Folder always opens the local system folder browser without error toasts."
 }

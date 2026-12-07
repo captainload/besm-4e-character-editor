@@ -1424,7 +1424,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Desktop Application Menu Bar (File Menu & Settings Menu)
   // ========================================================================
   const APP_VERSION_INFO = {
-    version: "1.9.68",
+    version: "1.9.69",
     commit: "HEAD",
     releaseDate: "2026-12-07",
     repo: "captainload/besm-4e-character-editor",
@@ -2667,9 +2667,14 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      // When running in browser-only / static hosting, invoke the local OS folder tree browser
+      // When running in Chrome/Edge over http://localhost or https://, invoke the local OS folder tree browser
       // ONCE synchronously inside the click gesture, starting at the last exported folder (or Documents on first export)
-      if (typeof window !== "undefined" && window.showDirectoryPicker && (window.isSecureContext !== false)) {
+      const canUseDirPicker = typeof window !== "undefined"
+        && window.location.protocol !== "file:"
+        && typeof window.showDirectoryPicker === "function"
+        && window.isSecureContext !== false;
+
+      if (canUseDirPicker) {
         const startHandle = exportPdfSelectedDirHandle || cachedPdfExportRootHandle || null;
         const res = await BESM4EStorage.selectPdfExportRootFolder(startHandle);
         if (res && res.cancelled) {
@@ -2689,16 +2694,39 @@ document.addEventListener("DOMContentLoaded", () => {
             hintEl.textContent = `Click 'Export PDF to' to save directly into "${res.handle.name}", or 'Browse Folder' to choose another folder.`;
           }
           showToast(`PDF export folder set to "${res.handle.name}"`);
-        } else if (res && res.unsupported) {
-          showToast("Folder browser requires Chrome/Edge over http://localhost or https:// (or start start.bat).", 4000);
+          return;
         }
-        return;
       }
 
-      showToast("Folder browser requires Chrome/Edge over http://localhost or https:// (or start start.bat).", 4000);
+      // Universal fallback (Firefox, Safari, or file://): immediately open the native OS folder browser via webkitdirectory
+      const nativePdfFolderInput = document.getElementById("export-pdf-native-folder-input");
+      if (nativePdfFolderInput) {
+        nativePdfFolderInput.value = "";
+        nativePdfFolderInput.click();
+      }
     } finally {
       isBrowsingPdfFolder = false;
     }
+  }
+
+  const exportPdfNativeFolderInput = document.getElementById("export-pdf-native-folder-input");
+  if (exportPdfNativeFolderInput) {
+    exportPdfNativeFolderInput.addEventListener("change", (e) => {
+      try {
+        const files = e.target.files;
+        if (files && files.length > 0) {
+          const relPath = files[0].webkitRelativePath || "";
+          const folderName = relPath ? relPath.split(/[\/\\]/)[0] : "Selected Folder";
+          const folderInput = document.getElementById("export-pdf-folder-path");
+          if (folderInput) folderInput.value = folderName;
+          exportPdfTreeSelectedPath = folderName;
+          try { localStorage.setItem(PDF_EXPORT_FOLDER_KEY, folderName); } catch (err) {}
+          showToast(`PDF export folder set to "${folderName}"`);
+        }
+      } finally {
+        exportPdfNativeFolderInput.value = "";
+      }
+    });
   }
 
   const btnExportPdfBrowseFolder = document.getElementById("btn-export-pdf-browse-folder");
